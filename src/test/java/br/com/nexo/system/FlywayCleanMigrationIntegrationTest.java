@@ -18,14 +18,14 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest
 @ActiveProfiles("test")
 class FlywayCleanMigrationIntegrationTest {
-    private static final Set<String> DATABASES_TESTE_PERMITIDOS = Set.of("nexo_db_test", "nexo_db_teste");
+    private static final Set<String> DATABASES_TESTE_PERMITIDOS = Set.of("nexo_db_teste");
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @DynamicPropertySource
     static void configurarBancoDeMigracao(DynamicPropertyRegistry registry) {
-        String database = System.getenv().getOrDefault("NEXO_MIGRATION_VALIDATION_DB", "nexo_db_test");
+        String database = System.getenv().getOrDefault("NEXO_MIGRATION_VALIDATION_DB", "nexo_db_teste");
         if (!DATABASES_TESTE_PERMITIDOS.contains(database)) {
             throw new IllegalArgumentException("Banco de validação não permitido: " + database);
         }
@@ -80,6 +80,8 @@ class FlywayCleanMigrationIntegrationTest {
         String ultimaMigration = jdbcTemplate.queryForObject(
                 "SELECT version FROM public.flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertEquals("6", ultimaMigration);
+        assertEquals("8", ultimaMigration);
+        assertTrue(jdbcTemplate.queryForObject("SELECT redefinicao_pendente FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
+        assertFalse(jdbcTemplate.queryForObject("SELECT ativo FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
     }
 }

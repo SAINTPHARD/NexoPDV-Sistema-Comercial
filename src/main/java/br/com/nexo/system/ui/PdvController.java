@@ -22,6 +22,8 @@ import org.springframework.stereotype.Component;
 import br.com.nexo.system.domain.Caixa;
 import br.com.nexo.system.domain.ItemVenda;
 import br.com.nexo.system.domain.Venda;
+import br.com.nexo.system.domain.FormaPagamento;
+import br.com.nexo.system.dto.ItemCupomRow;
 import br.com.nexo.system.domain.MovimentacaoCaixa;
 import br.com.nexo.system.domain.Produto;
 import br.com.nexo.system.domain.Usuario;
@@ -616,6 +618,10 @@ public class PdvController {
      */
     private void registrarItem(Produto produto, BigDecimal quantidade) {
         if (!exigirCaixaAberto()) return;
+        if (quantidade == null || quantidade.stripTrailingZeros().scale() > 3) {
+            mostrarErroInline("Informe quantidade com até três casas decimais.");
+            return;
+        }
         BigDecimal quantidadeNoCupom = itensCupom.stream()
                 .filter(item -> Objects.equals(item.produtoId(), produto.getId()))
                 .map(ItemCupomRow::quantidade)
@@ -797,13 +803,7 @@ public class PdvController {
 
     /** Recria o comprovante armazenado e abre as opções de impressão. */
     private void reimprimirVenda(Venda venda) {
-        List<ItemCupomRow> linhasCupom = new ArrayList<>();
-        int numeroItem = 1;
-        for (ItemVenda item : venda.getItens()) {
-            Produto produto = item.getProduto();
-            linhasCupom.add(new ItemCupomRow(numeroItem++, produto.getId(), produto.getCodigoBarras(), produto.getDescricao(), item.getQuantidade(), item.getPrecoUnitario(), item.getSubtotal()));
-        }
-        String textoCupom = cupomNaoFiscalService.gerarTextoCupom(venda, linhasCupom, authService.getUsuarioLogado().getNome());
+        String textoCupom = cupomNaoFiscalService.gerarTextoCupom(venda);
         exibirModalComprovante(venda, textoCupom);
     }
 
@@ -1121,22 +1121,32 @@ public class PdvController {
                 mostrarErro("Finalize ou cancele a venda atual antes de fechar o caixa.");
                 return;
             }
-            Caixa caixa = caixaService.buscarCaixaAberto().orElseThrow(() -> new IllegalStateException("Não há caixa aberto."));
-            BigDecimal totalVendas = vendaRepository.somarVendasEmDinheiroDoCaixa(caixa.getId());
-            int quantidadeVendas = vendaRepository.contarVendasDoCaixa(caixa.getId());
-            CaixaService.ResumoFechamento previa = caixaService.preverFechamento(totalVendas, quantidadeVendas);
-            Alert confirmacao = new Alert(Alert.AlertType.CONFIRMATION);
-            aplicarTemaEscuro(confirmacao);
-            confirmacao.setTitle("Fechamento de Caixa");
-            confirmacao.setHeaderText("Confira o balanço financeiro do turno");
-            confirmacao.setContentText(String.format(Locale.of("pt", "BR"), "Fundo inicial: %s%nTotal de vendas: %s%nSuprimentos: %s%nSangrias: %s%nSaldo final previsto: %s", moedaFormat.format(previa.fundoInicial()), moedaFormat.format(previa.totalVendas()), moedaFormat.format(previa.totalSuprimentos()), moedaFormat.format(previa.totalSangrias()), moedaFormat.format(previa.saldoFinal())));
-            ButtonType confirmar = new ButtonType("Confirmar fechamento", ButtonBar.ButtonData.OK_DONE);
-            confirmacao.getButtonTypes().setAll(confirmar, ButtonType.CANCEL);
-            Optional<ButtonType> decisao = confirmacao.showAndWait();
-            if (decisao.isEmpty() || decisao.get() != confirmar) {
+            CaixaService.ResumoFechamento previa = caixaService.preverFechamento();
+            TextInputDialog contagem = new TextInputDialog();
+            contagem.setTitle("Conferência física do caixa");
+            contagem.setHeaderText(String.format(Locale.of("pt", "BR"),
+                    "Fundo inicial: %s%nVendas em dinheiro: %s%nSuprimentos: %s%nSangrias: %s%nSaldo previsto: %s",
+                    moedaFormat.format(previa.fundoInicial()), moedaFormat.format(previa.totalVendas()),
+                    moedaFormat.format(previa.totalSuprimentos()), moedaFormat.format(previa.totalSangrias()),
+                    moedaFormat.format(previa.saldoFinal())));
+            contagem.setContentText("Valor efetivamente contado (R$):");
+            contagem.initOwner(rootPane.getScene().getWindow());
+            aplicarTemaEscuro(contagem);
+            Optional<String> entrada = contagem.showAndWait();
+            if (entrada.isEmpty()) return;
+            BigDecimal contado = lerValor(entrada.get());
+            if (contado == null || contado.signum() < 0) {
+                mostrarErro("Informe um valor contado válido e não negativo.");
                 return;
             }
-            CaixaService.ResumoFechamento resumo = caixaService.fecharCaixa(totalVendas, quantidadeVendas);
+            Alert confirmacao = new Alert(Alert.AlertType.CONFIRMATION);
+            aplicarTemaEscuro(confirmacao);
+            confirmacao.setTitle("Confirmar fechamento");
+            confirmacao.setHeaderText("Saldo previsto: " + moedaFormat.format(previa.saldoFinal()));
+            confirmacao.setContentText("Contado: " + moedaFormat.format(contado)
+                    + "\nDiferença: " + moedaFormat.format(contado.subtract(previa.saldoFinal())));
+            if (confirmacao.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+            CaixaService.ResumoFechamento resumo = caixaService.fecharCaixa(previa, contado);
             String conteudo = cupomNaoFiscalService.gerarTextoFechamentoCaixa(resumo, authService.getUsuarioLogado().getNome());
             atualizarStatusCaixa();
             exibirPreviaTermica("Fechamento de Caixa #" + resumo.caixaId(), conteudo,
@@ -1165,6 +1175,11 @@ public class PdvController {
         comboFormaPagamento.getSelectionModel().selectFirst();
         TextField campoValorRecebido = new TextField(total.toPlainString().replace('.', ','));
         campoValorRecebido.setPromptText("0,00");
+        comboFormaPagamento.valueProperty().addListener((obs, anterior, atual) -> {
+            boolean dinheiro = FormaPagamento.de(atual) == FormaPagamento.DINHEIRO;
+            campoValorRecebido.setDisable(!dinheiro);
+            if (!dinheiro) campoValorRecebido.setText(total.toPlainString().replace('.', ','));
+        });
 
         atualizarIndicadorTroco(campoValorRecebido.getText(), total, labelTroco);
         campoValorRecebido.textProperty().addListener((observable, anterior, atual) ->
@@ -1224,8 +1239,7 @@ public class PdvController {
         lblMensagemErro.setText("Venda #" + vendaSalva.getId() + " concluída! Troco: "
                 + moedaFormat.format(vendaSalva.getTroco()));
         try {
-            String textoCupom = cupomNaoFiscalService.gerarTextoCupom(vendaSalva,
-                    itensVendidosCopia, authService.getUsuarioLogado().getNome());
+            String textoCupom = cupomNaoFiscalService.gerarTextoCupom(vendaSalva);
             exibirModalComprovante(vendaSalva, textoCupom);
         } catch (RuntimeException erro) {
             mostrarErro("Venda #" + vendaSalva.getId()
@@ -1238,13 +1252,17 @@ public class PdvController {
      */
     private void informarCpfCliente() {
         TextInputDialog dialog = new TextInputDialog(cpfClienteAtual == null ? "" : cpfClienteAtual);
-        dialog.setTitle("CPF/CNPJ na nota");
+        dialog.setTitle("CPF/CNPJ do consumidor");
         dialog.setHeaderText("Informe o documento do consumidor");
         dialog.setContentText("CPF/CNPJ (deixe vazio para remover):");
         Optional<String> documento = dialog.showAndWait();
         if (documento.isPresent()) {
-            cpfClienteAtual = documento.get().trim();
-            if (cpfClienteAtual.isEmpty()) cpfClienteAtual = null;
+            String informado = documento.get().trim().replaceAll("[.\\-/\\s]", "");
+            if (!informado.isEmpty() && !informado.matches("\\d{11}|\\d{14}")) {
+                mostrarErro("Informe um CPF com 11 dígitos ou CNPJ com 14 dígitos.");
+                return;
+            }
+            cpfClienteAtual = informado.isEmpty() ? null : informado;
             lblCpfCliente.setText(cpfClienteAtual == null ? "Não informado (F6)" : cpfClienteAtual);
         }
         txtCodigoBarras.requestFocus();
@@ -1399,20 +1417,4 @@ public class PdvController {
         Path salvar() throws IOException;
     }
 
-    /**
-     * Estrutura imutável (Record) que representa cada linha exibida no cupom virtual.
-     */
-    public record ItemCupomRow(
-            int numero,
-            Long produtoId,
-            String codigo,
-            String descricao,
-            BigDecimal quantidade,
-            BigDecimal unitario,
-            BigDecimal subtotal
-    ) {
-        public String qtdFormatada() {
-            return String.format("%.3f", quantidade);
-        }
-    }
 }

@@ -40,14 +40,25 @@ public class ProdutoService {
         if (codigo != null && produto.getId() != null && produtoRepository.existsByCodigoBarrasAndIdNot(codigo, produto.getId())) {
             throw new IllegalArgumentException("Já existe outro produto com este código de barras.");
         }
+        if (codigo != null && codigo.length() > 50) throw new IllegalArgumentException("Código de barras deve ter até 50 caracteres.");
+        if (produto.getId() != null) {
+            // A edição usa o mesmo bloqueio que vendas e reposições.
+            produtoRepository.bloquearPorId(produto.getId())
+                    .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado."));
+        }
         BigDecimal estoque = produto.getEstoqueAtual() == null ? BigDecimal.ZERO : produto.getEstoqueAtual();
         if (estoque.signum() < 0) {
             throw new IllegalArgumentException("O estoque atual não pode ser negativo.");
         }
         produto.setCodigoBarras(codigo);
         produto.setDescricao(descricao);
-        produto.setPrecoVenda(produto.getPrecoVenda().setScale(2, RoundingMode.HALF_UP));
-        produto.setEstoqueAtual(estoque.setScale(3, RoundingMode.HALF_UP));
+        BigDecimal preco = produto.getPrecoVenda().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal saldo = estoque.setScale(3, RoundingMode.HALF_UP);
+        if (preco.signum() <= 0 || preco.precision() > 10 || saldo.precision() > 10) {
+            throw new IllegalArgumentException("Preço ou estoque fora dos limites permitidos.");
+        }
+        produto.setPrecoVenda(preco);
+        produto.setEstoqueAtual(saldo);
         return produtoRepository.save(produto);
     }
 
@@ -59,9 +70,12 @@ public class ProdutoService {
         if (quantidadeEntrada == null || quantidadeEntrada.signum() <= 0) {
             throw new IllegalArgumentException("A quantidade de entrada deve ser maior que zero.");
         }
-        Produto produto = produtoRepository.findById(produtoId).orElseThrow(() -> new IllegalArgumentException("Produto não encontrado."));
+        Produto produto = produtoRepository.bloquearPorId(produtoId).orElseThrow(() -> new IllegalArgumentException("Produto não encontrado."));
         BigDecimal saldoAtual = produto.getEstoqueAtual() == null ? BigDecimal.ZERO : produto.getEstoqueAtual();
-        produto.setEstoqueAtual(saldoAtual.add(quantidadeEntrada).setScale(3, RoundingMode.HALF_UP));
+        BigDecimal reposicao = quantidadeEntrada.setScale(3, RoundingMode.HALF_UP);
+        BigDecimal novoSaldo = saldoAtual.add(reposicao).setScale(3, RoundingMode.HALF_UP);
+        if (reposicao.signum() <= 0 || novoSaldo.precision() > 10) throw new IllegalArgumentException("Quantidade fora dos limites permitidos.");
+        produto.setEstoqueAtual(novoSaldo);
         return produtoRepository.save(produto);
     }
 }

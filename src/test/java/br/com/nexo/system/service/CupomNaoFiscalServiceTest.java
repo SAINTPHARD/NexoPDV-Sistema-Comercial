@@ -1,7 +1,7 @@
 package br.com.nexo.system.service;
 
 import br.com.nexo.system.domain.Venda;
-import br.com.nexo.system.ui.PdvController.ItemCupomRow;
+import br.com.nexo.system.dto.ItemCupomRow;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;

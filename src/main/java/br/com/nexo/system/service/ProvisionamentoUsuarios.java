@@ -35,8 +35,10 @@ public class ProvisionamentoUsuarios implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        configurar("admin", senhaAdmin, "NEXO_ADMIN_INITIAL_PASSWORD");
-        configurar("caixa", senhaOperador, "NEXO_OPERATOR_INITIAL_PASSWORD");
+        boolean iguais = senhaForte(senhaAdmin) && senhaAdmin.equals(senhaOperador);
+        if (iguais) LOG.warn("As duas contas iniciais devem usar senhas distintas.");
+        configurar("admin", iguais ? "" : senhaAdmin, "NEXO_ADMIN_INITIAL_PASSWORD");
+        configurar("caixa", iguais ? "" : senhaOperador, "NEXO_OPERATOR_INITIAL_PASSWORD");
     }
 
     private void configurar(String login, String senhaInicial, String variavel) {

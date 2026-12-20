@@ -1,129 +1,151 @@
 package br.com.nexo.system.service;
 
+import br.com.nexo.system.domain.Caixa;
+import br.com.nexo.system.domain.MovimentacaoCaixa;
+import br.com.nexo.system.repository.CaixaRepository;
+import br.com.nexo.system.repository.MovimentacaoCaixaRepository;
+import br.com.nexo.system.repository.VendaRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.nexo.system.domain.Caixa;
-import br.com.nexo.system.domain.MovimentacaoCaixa;
-import br.com.nexo.system.repository.CaixaRepository;
-import br.com.nexo.system.repository.MovimentacaoCaixaRepository;
-
-/** Aplica as regras de abertura, movimentação e fechamento do caixa. */
+/** Aplica as regras de abertura, movimentação e conciliação física do caixa. */
 @Service
 public class CaixaService {
     private static final String ABERTO = "ABERTO";
     private static final String FECHADO = "FECHADO";
     private static final String SANGRIA = "SANGRIA";
     private static final String SUPRIMENTO = "SUPRIMENTO";
+
     private final CaixaRepository caixaRepository;
     private final MovimentacaoCaixaRepository movimentacaoRepository;
+    private final VendaRepository vendaRepository;
+    private final AuthService authService;
 
-    /** Recebe os repositórios usados pelas operações transacionais. */
-    public CaixaService(CaixaRepository caixaRepository, MovimentacaoCaixaRepository movimentacaoRepository) {
+    public CaixaService(CaixaRepository caixaRepository, MovimentacaoCaixaRepository movimentacaoRepository,
+            VendaRepository vendaRepository, AuthService authService) {
         this.caixaRepository = caixaRepository;
         this.movimentacaoRepository = movimentacaoRepository;
+        this.vendaRepository = vendaRepository;
+        this.authService = authService;
     }
 
-    /** Localiza o turno aberto, se houver. */
     @Transactional(readOnly = true)
     public Optional<Caixa> buscarCaixaAberto() {
         return caixaRepository.findFirstByStatusOrderByDataAberturaDesc(ABERTO);
     }
 
-    /** Abre um turno com um valor inicial não negativo. */
     @Transactional
     public Caixa abrirCaixa(BigDecimal valorInicial) {
-        validarValor(valorInicial, true);
-        if (buscarCaixaAberto().isPresent()) {
-            throw new IllegalStateException("Já existe um caixa aberto.");
-        }
+        BigDecimal inicial = validarValor(valorInicial, true);
+        Long operador = authService.exigirUsuarioLogado().getId();
+        if (caixaRepository.bloquearCaixaAberto().isPresent()) throw new IllegalStateException("Já existe um caixa aberto.");
         Caixa caixa = new Caixa();
         caixa.setDataAbertura(LocalDateTime.now());
-        caixa.setValorInicial(valorInicial.setScale(2, RoundingMode.HALF_UP));
+        caixa.setValorInicial(inicial);
         caixa.setStatus(ABERTO);
+        caixa.setOperadorAberturaId(operador);
         return caixaRepository.save(caixa);
     }
 
-    /** Registra uma sangria ou suprimento no turno aberto. */
     @Transactional
     public MovimentacaoCaixa registrarMovimentacao(String tipo, BigDecimal valor, String observacao) {
-        validarValor(valor, false);
-        String tipoNormalizado = tipo == null ? "" : tipo.trim().toUpperCase(Locale.ROOT);
-        if (!SANGRIA.equals(tipoNormalizado) && !SUPRIMENTO.equals(tipoNormalizado)) {
+        BigDecimal valorValidado = validarValor(valor, false);
+        Long operador = authService.exigirUsuarioLogado().getId();
+        String normalizado = tipo == null ? "" : tipo.trim().toUpperCase(Locale.ROOT);
+        if (!SANGRIA.equals(normalizado) && !SUPRIMENTO.equals(normalizado)) {
             throw new IllegalArgumentException("O tipo deve ser SANGRIA ou SUPRIMENTO.");
         }
-        Caixa caixa = buscarCaixaAberto().orElseThrow(() -> new IllegalStateException("Não há caixa aberto."));
-        MovimentacaoCaixa movimentacao = new MovimentacaoCaixa();
-        movimentacao.setCaixa(caixa);
-        movimentacao.setTipo(tipoNormalizado);
-        movimentacao.setValor(valor.setScale(2, RoundingMode.HALF_UP));
-        movimentacao.setObservacao(observacao == null || observacao.isBlank() ? null : observacao.trim());
-        movimentacao.setDataHora(LocalDateTime.now());
-        return movimentacaoRepository.save(movimentacao);
-    }
-
-    /** Calcula o balanço projetado antes da confirmação de fechamento. */
-    @Transactional(readOnly = true)
-    public ResumoFechamento preverFechamento(BigDecimal totalVendidoNoTurno, int quantidadeVendas) {
-        validarValor(totalVendidoNoTurno, true);
-        if (quantidadeVendas < 0) throw new IllegalArgumentException("A quantidade de vendas não pode ser negativa.");
-        Caixa caixa = buscarCaixaAberto().orElseThrow(() -> new IllegalStateException("Não há caixa aberto."));
-        return montarResumo(caixa, totalVendidoNoTurno, quantidadeVendas, LocalDateTime.now());
-    }
-
-    /** Fecha o turno e retorna os valores consolidados. */
-    @Transactional
-    public ResumoFechamento fecharCaixa(BigDecimal totalVendidoNoTurno, int quantidadeVendas) {
-        validarValor(totalVendidoNoTurno, true);
-        if (quantidadeVendas < 0) {
-            throw new IllegalArgumentException("A quantidade de vendas não pode ser negativa.");
+        Caixa caixa = bloquearCaixa();
+        if (SANGRIA.equals(normalizado) && montarResumo(caixa, LocalDateTime.now(), null).saldoFinal().compareTo(valorValidado) < 0) {
+            throw new IllegalArgumentException("A sangria excede o saldo esperado em dinheiro.");
         }
+        MovimentacaoCaixa movimento = new MovimentacaoCaixa();
+        movimento.setCaixa(caixa);
+        movimento.setTipo(normalizado);
+        movimento.setValor(valorValidado);
+        movimento.setObservacao(observacao == null || observacao.isBlank() ? null : observacao.trim());
+        movimento.setDataHora(LocalDateTime.now());
+        movimento.setOperadorId(operador);
+        return movimentacaoRepository.save(movimento);
+    }
+
+    /** A prévia não é uma confirmação; os valores são recalculados sob bloqueio no fechamento. */
+    @Transactional(readOnly = true)
+    public ResumoFechamento preverFechamento() {
         Caixa caixa = buscarCaixaAberto().orElseThrow(() -> new IllegalStateException("Não há caixa aberto."));
-        LocalDateTime fechamento = LocalDateTime.now();
-        ResumoFechamento resumo = montarResumo(caixa, totalVendidoNoTurno, quantidadeVendas, fechamento);
-        caixa.setDataFechamento(fechamento);
+        return montarResumo(caixa, LocalDateTime.now(), null);
+    }
+
+    @Transactional
+    public ResumoFechamento fecharCaixa(ResumoFechamento previa, BigDecimal valorContado) {
+        Objects.requireNonNull(previa, "Confira a prévia do fechamento.");
+        BigDecimal contado = validarValor(valorContado, true);
+        Long operador = authService.exigirUsuarioLogado().getId();
+        Caixa caixa = bloquearCaixa();
+        LocalDateTime agora = LocalDateTime.now();
+        ResumoFechamento resumo = montarResumo(caixa, agora, contado);
+        if (!Objects.equals(previa.caixaId(), caixa.getId())
+                || previa.quantidadeVendas() != resumo.quantidadeVendas()
+                || previa.totalVendas().compareTo(resumo.totalVendas()) != 0
+                || previa.totalSuprimentos().compareTo(resumo.totalSuprimentos()) != 0
+                || previa.totalSangrias().compareTo(resumo.totalSangrias()) != 0
+                || previa.movimentacoes().size() != resumo.movimentacoes().size()) {
+            throw new IllegalStateException("O turno mudou durante a conferência. Abra uma nova prévia.");
+        }
+        caixa.setDataFechamento(agora);
         caixa.setValorFechamento(resumo.saldoFinal());
+        caixa.registrarContagem(contado, resumo.saldoFinal());
+        caixa.setOperadorFechamentoId(operador);
         caixa.setStatus(FECHADO);
         caixaRepository.save(caixa);
         return resumo;
     }
 
-    /** Soma entradas e saídas e calcula o saldo projetado do turno. */
-    private ResumoFechamento montarResumo(Caixa caixa, BigDecimal totalVendidoNoTurno, int quantidadeVendas, LocalDateTime dataFechamento) {
-        List<MovimentacaoCaixa> movimentacoes = List.copyOf(
+    private Caixa bloquearCaixa() {
+        return caixaRepository.bloquearCaixaAberto().orElseThrow(() -> new IllegalStateException("Não há caixa aberto."));
+    }
+
+    private ResumoFechamento montarResumo(Caixa caixa, LocalDateTime dataFechamento, BigDecimal contado) {
+        List<MovimentacaoCaixa> movimentos = List.copyOf(
                 movimentacaoRepository.findByCaixaIdOrderByDataHoraAsc(caixa.getId()));
-        BigDecimal suprimentos = somarTipo(movimentacoes, SUPRIMENTO);
-        BigDecimal sangrias = somarTipo(movimentacoes, SANGRIA);
-        BigDecimal inicial = caixa.getValorInicial().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal vendas = totalVendidoNoTurno.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal saldo = inicial.add(vendas).add(suprimentos).subtract(sangrias).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal suprimentos = somarTipo(movimentos, SUPRIMENTO);
+        BigDecimal sangrias = somarTipo(movimentos, SANGRIA);
+        BigDecimal vendas = vendaRepository.somarVendasEmDinheiroDoCaixa(caixa.getId()).setScale(2);
+        int quantidadeVendas = vendaRepository.contarVendasDoCaixa(caixa.getId());
+        BigDecimal inicial = caixa.getValorInicial().setScale(2);
+        BigDecimal saldo = inicial.add(vendas).add(suprimentos).subtract(sangrias);
         return new ResumoFechamento(caixa.getId(), caixa.getDataAbertura(), dataFechamento, inicial, vendas,
-                quantidadeVendas, suprimentos, sangrias, saldo, movimentacoes);
+                quantidadeVendas, suprimentos, sangrias, saldo, contado,
+                contado == null ? null : contado.subtract(saldo), movimentos);
     }
 
-    /** Soma os valores do extrato que correspondem a um tipo. */
-    private BigDecimal somarTipo(List<MovimentacaoCaixa> movimentacoes, String tipo) {
-        return movimentacoes.stream().filter(movimentacao -> tipo.equals(movimentacao.getTipo())).map(MovimentacaoCaixa::getValor).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+    private BigDecimal somarTipo(List<MovimentacaoCaixa> movimentos, String tipo) {
+        return movimentos.stream().filter(m -> tipo.equals(m.getTipo())).map(MovimentacaoCaixa::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2);
     }
 
-    /** Valida montantes positivos ou não negativos conforme a operação. */
-    private void validarValor(BigDecimal valor, boolean permiteZero) {
+    private BigDecimal validarValor(BigDecimal valor, boolean permiteZero) {
         if (valor == null || (permiteZero ? valor.signum() < 0 : valor.signum() <= 0)) {
             throw new IllegalArgumentException(permiteZero ? "Informe um valor não negativo." : "Informe um valor maior que zero.");
         }
+        try {
+            BigDecimal normalizado = valor.setScale(2, RoundingMode.UNNECESSARY);
+            if (normalizado.precision() > 12) throw new ArithmeticException();
+            return normalizado;
+        } catch (ArithmeticException erro) {
+            throw new IllegalArgumentException("Valor monetário fora dos limites permitidos.");
+        }
     }
 
-    /** Representa o resumo financeiro apresentado no fechamento. */
     public record ResumoFechamento(Long caixaId, LocalDateTime dataAbertura, LocalDateTime dataFechamento,
-                                   BigDecimal fundoInicial, BigDecimal totalVendas, int quantidadeVendas,
-                                   BigDecimal totalSuprimentos, BigDecimal totalSangrias, BigDecimal saldoFinal,
-                                   List<MovimentacaoCaixa> movimentacoes) {
-    }
+            BigDecimal fundoInicial, BigDecimal totalVendas, int quantidadeVendas, BigDecimal totalSuprimentos,
+            BigDecimal totalSangrias, BigDecimal saldoFinal, BigDecimal valorContado, BigDecimal diferenca,
+            List<MovimentacaoCaixa> movimentacoes) { }
 }

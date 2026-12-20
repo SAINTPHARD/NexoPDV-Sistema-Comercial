@@ -43,4 +43,8 @@ public class MovimentacaoCaixa { // Representa uma entrada ou saída do turno.
     public void setObservacao(String observacao) { this.observacao = observacao; } // Atualiza a observação.
     public LocalDateTime getDataHora() { return dataHora; } // Retorna o horário.
     public void setDataHora(LocalDateTime dataHora) { this.dataHora = dataHora; } // Atualiza o horário.
+    @Column(name = "operador_id")
+    private Long operadorId;
+    public Long getOperadorId() { return operadorId; }
+    public void setOperadorId(Long id) { operadorId = id; }
 }

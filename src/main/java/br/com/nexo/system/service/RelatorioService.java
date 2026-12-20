@@ -17,7 +17,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.nexo.system.domain.Venda;
 import br.com.nexo.system.repository.VendaRepository;
 
 /** Consolida indicadores de venda e exporta relatórios gerenciais. */
@@ -51,12 +50,8 @@ public class RelatorioService {
         }
         LocalDateTime inicioPeriodo = inicio.atStartOfDay();
         LocalDateTime fimPeriodo = fim.plusDays(1).atStartOfDay().minusNanos(1);
-        List<Venda> vendas = vendaRepository.findByDataHoraBetweenOrderByDataHoraDesc(inicioPeriodo, fimPeriodo);
-        BigDecimal faturamento = vendas.stream()
-                .map(Venda::getValorTotal)
-                .filter(valor -> valor != null)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        long totalVendas = vendas.size();
+        BigDecimal faturamento = vendaRepository.somarFaturamento(inicioPeriodo, fimPeriodo);
+        long totalVendas = vendaRepository.contarVendasConcluidas(inicioPeriodo, fimPeriodo);
         BigDecimal ticketMedio = totalVendas == 0 ? BigDecimal.ZERO.setScale(2)
                 : faturamento.divide(BigDecimal.valueOf(totalVendas), 2, RoundingMode.HALF_UP);
 
@@ -95,7 +90,7 @@ public class RelatorioService {
             texto.append(row.formaPagamento()).append(" | ").append(row.quantidadeVendas())
                     .append(" venda(s) | ").append(moeda.format(row.total())).append('\n');
         }
-        texto.append("\nTOP 10 PRODUTOS MAIS VENDIDOS\n");
+        texto.append("\nTOP 10 PRODUTOS POR FATURAMENTO\n");
         for (RankingProdutoRow row : resumo.topProdutos()) {
             texto.append(row.codigoBarras()).append(" | ").append(row.descricao()).append(" | Qtd: ")
                     .append(quantidade.format(row.quantidadeVendida())).append(" | ")

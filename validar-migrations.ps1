@@ -100,4 +100,4 @@ if ($mavenExitCode -ne 0) {
     exit $mavenExitCode
 }
 
-Write-Host "OK: migrations V1 até V6 aplicadas em $DatabaseName; FK e admin verificados." -ForegroundColor Green
+Write-Host "OK: migrations V1 até V8 aplicadas em $DatabaseName; FK e admin verificados." -ForegroundColor Green
