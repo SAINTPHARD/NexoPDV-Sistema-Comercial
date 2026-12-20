@@ -2,14 +2,19 @@ package br.com.nexo.system.service;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +23,8 @@ import org.springframework.stereotype.Service;
 /** Cria e mantém cópias rápidas do banco PostgreSQL via pg_dump. */
 @Service
 public class BackupService {
+    private static final Logger LOG = LoggerFactory.getLogger(BackupService.class);
+    private static final Pattern ARQUIVO_BACKUP = Pattern.compile("nexo_db_\\d{8}_\\d{6}(?:_[a-f0-9]{32})?\\.sql");
     private static final String JDBC_PREFIX = "jdbc:postgresql://";
     private static final int PORTA_PADRAO = 5432;
     private static final int LIMITE_BACKUPS = 15;
@@ -44,34 +51,43 @@ public class BackupService {
         Files.createDirectories(diretorioBackups);
 
         Path arquivo = diretorioBackups.resolve("nexo_db_"
-                + LocalDateTime.now().format(FORMATO_DATA) + ".sql");
-        List<String> comando = List.of(
-                localizarPgDump().toString(),
-                "--host=" + conexao.host(),
-                "--port=" + conexao.porta(),
-                "--username=" + datasourceUsername,
-                "--dbname=" + conexao.banco(),
-                "--format=plain",
-                "--encoding=UTF8",
-                "--file=" + arquivo);
-
-        ProcessBuilder processBuilder = new ProcessBuilder(comando).redirectErrorStream(true);
-        Map<String, String> ambiente = processBuilder.environment();
-        ambiente.put("PGPASSWORD", datasourcePassword);
-
+                + LocalDateTime.now().format(FORMATO_DATA) + "_"
+                + UUID.randomUUID().toString().replace("-", "") + ".sql");
+        Path temporario = Files.createTempFile(diretorioBackups, ".nexo-", ".partial");
+        Path log = Files.createTempFile(diretorioBackups, ".nexo-", ".log");
         try {
+            List<String> comando = List.of(
+                    localizarPgDump().toString(),
+                    "--host=" + conexao.host(),
+                    "--port=" + conexao.porta(),
+                    "--username=" + datasourceUsername,
+                    "--dbname=" + conexao.banco(),
+                    "--no-password",
+                    "--format=plain",
+                    "--encoding=UTF8",
+                    "--file=" + temporario);
+            ProcessBuilder processBuilder = new ProcessBuilder(comando)
+                    .redirectErrorStream(true).redirectOutput(log.toFile());
+            processBuilder.environment().put("PGPASSWORD", datasourcePassword);
             Process processo = processBuilder.start();
-            byte[] saida = processo.getInputStream().readAllBytes();
             int codigoSaida = aguardarProcesso(processo);
-            if (codigoSaida != 0) {
-                throw new IOException("pg_dump falhou (código " + codigoSaida + "): "
-                        + new String(saida, StandardCharsets.UTF_8).trim());
+            if (codigoSaida != 0 || Files.size(temporario) == 0) {
+                throw new IOException("pg_dump não concluiu um dump válido (código " + codigoSaida + ").");
             }
-            manterBackupsRecentes(diretorioBackups);
+            try {
+                Files.move(temporario, arquivo, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException erro) {
+                Files.move(temporario, arquivo);
+            }
+            try {
+                manterBackupsRecentes(diretorioBackups);
+            } catch (IOException erro) {
+                LOG.warn("Backup criado; não foi possível aplicar a retenção.", erro);
+            }
             return arquivo;
-        } catch (IOException | RuntimeException erro) {
-            Files.deleteIfExists(arquivo);
-            throw erro;
+        } finally {
+            limparTemporario(temporario);
+            limparTemporario(log);
         }
     }
 
@@ -116,7 +132,11 @@ public class BackupService {
 
     private int aguardarProcesso(Process processo) throws IOException {
         try {
-            return processo.waitFor();
+            if (!processo.waitFor(120, TimeUnit.SECONDS)) {
+                processo.destroyForcibly();
+                throw new IOException("Tempo limite de geração do backup excedido.");
+            }
+            return processo.exitValue();
         } catch (InterruptedException erro) {
             processo.destroyForcibly();
             Thread.currentThread().interrupt();
@@ -124,12 +144,21 @@ public class BackupService {
         }
     }
 
+    private void limparTemporario(Path path) {
+        try { Files.deleteIfExists(path); }
+        catch (IOException erro) { LOG.warn("Não foi possível limpar arquivo temporário de backup.", erro); }
+    }
+
+    static boolean arquivoGerenciado(Path path) {
+        return ARQUIVO_BACKUP.matcher(path.getFileName().toString()).matches();
+    }
+
     private void manterBackupsRecentes(Path diretorioBackups) throws IOException {
         List<Path> backups;
         try (Stream<Path> arquivos = Files.list(diretorioBackups)) {
             backups = arquivos
                     .filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().toLowerCase().endsWith(".sql"))
+                    .filter(BackupService::arquivoGerenciado)
                     .sorted(Comparator.comparing(this::ultimaModificacao).reversed())
                     .toList();
         }
