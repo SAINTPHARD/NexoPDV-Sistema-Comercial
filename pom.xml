@@ -118,6 +118,9 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>br.com.nexo.system.Launcher</mainClass>
+                </configuration>
 			</plugin>
 
 			<!-- Plugin para executar a interface JavaFX 25 -->

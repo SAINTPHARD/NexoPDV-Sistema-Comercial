@@ -2,9 +2,8 @@
 setlocal
 cd /d "%~dp0"
 
-where mvn >nul 2>nul
-if errorlevel 1 (
-    echo ERRO: Maven nao foi encontrado no PATH.
+if not exist "mvnw.cmd" (
+    echo ERRO: Maven Wrapper nao foi encontrado.
     exit /b 1
 )
 
@@ -24,7 +23,8 @@ if not "%JPACKAGE_VERSION%"=="25" (
     exit /b 1
 )
 
-call mvn clean package -DskipTests
+echo Empacotando sem testes. Execute os testes antes de distribuir.
+call "%~dp0mvnw.cmd" -B clean package -DskipTests
 if errorlevel 1 (
     echo ERRO: Falha ao empacotar o projeto Maven.
     exit /b 1

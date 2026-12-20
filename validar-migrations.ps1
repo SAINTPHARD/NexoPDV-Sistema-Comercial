@@ -27,9 +27,9 @@ if (-not $dropdb -and (Test-Path (Join-Path $postgresBin 'dropdb.exe'))) {
 if (-not $createdb -and (Test-Path (Join-Path $postgresBin 'createdb.exe'))) {
     $createdb = Get-Item (Join-Path $postgresBin 'createdb.exe')
 }
-$maven = Get-Command mvn -ErrorAction SilentlyContinue
+$maven = Get-Item (Join-Path $PSScriptRoot 'mvnw.cmd') -ErrorAction SilentlyContinue
 if (-not $psql -or -not $dropdb -or -not $createdb -or -not $maven) {
-    throw 'Pré-requisitos ausentes: instale PostgreSQL client tools (psql, dropdb, createdb) e Maven.'
+    throw 'Pré-requisitos ausentes: instale PostgreSQL client tools (psql, dropdb, createdb) e Maven Wrapper.'
 }
 $psqlPath = if ($psql.Source) { $psql.Source } else { $psql.FullName }
 $dropdbPath = if ($dropdb.Source) { $dropdb.Source } else { $dropdb.FullName }
