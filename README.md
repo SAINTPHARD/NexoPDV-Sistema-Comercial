@@ -1,35 +1,68 @@
-# Nexo PDV — Sistema Comercial
+# Nexo PDV
 
-Aplicação desktop de ponto de venda (PDV), desenvolvida em Java e JavaFX, com persistência PostgreSQL e regras de negócio em Spring Boot. O projeto foi desenvolvido para demonstrar a operação de um caixa comercial, a integridade transacional das vendas e a organização das camadas de software.
+![Java 25](https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![JavaFX 25](https://img.shields.io/badge/JavaFX-25-007396?style=for-the-badge&logo=java&logoColor=white)
+![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-316192?style=for-the-badge&logo=postgresql&logoColor=white)
+![Flyway](https://img.shields.io/badge/Flyway-Migrations-CC0200?style=for-the-badge&logo=flyway&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-Build-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
 
-> Projeto de portfólio e demonstração técnica. Emite comprovantes **não fiscais** e registra as formas de pagamento manualmente; não emite NFC-e/NF-e nem realiza integração TEF ou confirmação automática de PIX.
+Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Boot 4.2**, **JavaFX 25** e **PostgreSQL 18**, focado em agilidade na frente de caixa, controle de turnos, integridade de estoque e segurança.
+
+> Projeto de portfólio e demonstração técnica. Emite comprovantes **não fiscais** e registra pagamentos manualmente; não emite NFC-e/NF-e, não integra TEF e não confirma transações PIX automaticamente.
 
 ## Funcionalidades
 
-- Frente de caixa por código de barras, inclusive multiplicação (`3*codigo`), cálculo de subtotal e cancelamento de itens antes da conclusão.
-- Registro de vendas em dinheiro, PIX, cartão de débito e crédito; cálculo de troco em dinheiro.
-- Gestão de produtos, preço, estoque, ativação/inativação e reposição.
-- Abertura de turno, sangria, suprimento e fechamento com conferência do dinheiro físico, saldo previsto e divergência.
-- Autenticação local com BCrypt, perfis ADMIN/OPERADOR e autorização de supervisor para operações administrativas.
-- Rastreabilidade de novos registros: operador da venda, abertura, fechamento e movimentações; informações dos produtos preservadas no comprovante.
-- Histórico das últimas 50 vendas, reimpressão e exportação de comprovantes não fiscais em TXT.
-- Dashboard gerencial por período, faturamento por pagamento, ticket médio e ranking de produtos por faturamento.
-- Backup SQL por `pg_dump`, com retenção dos 15 backups mais recentes gerados pelo sistema.
+- **Frente de caixa ágil:** leitura por código de barras, multiplicação (`3*codigo`), subtotal e cancelamento de itens antes de concluir a venda.
+- **Operação por teclado:** atalhos dedicados para as principais funções do PDV.
+- **Controle de caixa:** abertura de turno, vendas em dinheiro, PIX, cartão de débito e crédito, cálculo de troco, sangria, suprimento e fechamento com conferência do dinheiro físico e registro de divergências.
+- **Gestão de produtos (`F7`):** cadastro, edição, ativação/inativação, reposição e baixa automática de estoque na mesma transação da venda.
+- **Segurança e perfis:** autenticação com hash BCrypt, perfis `ADMIN` e `OPERADOR` e autorização de supervisor para operações administrativas.
+- **Histórico e reimpressão (`F12`):** consulta das últimas 50 vendas, reemissão de comprovante não fiscal e exportação em TXT.
+- **Relatórios gerenciais (`F11`):** faturamento por período e forma de pagamento, ticket médio e ranking de produtos.
+- **Rastreabilidade:** identificação do operador nos novos registros e preservação dos dados dos produtos nos comprovantes.
+- **Backup SQL:** exportação por `pg_dump`, com retenção dos 15 backups mais recentes gerados pelo sistema.
+- **Migrations versionadas:** banco gerenciado com Flyway (`V1` a `V8`), com testes de base limpa e atualização `V6` → `V8`.
 
 ## Tecnologias
 
-| Componente | Tecnologia |
-|---|---|
-| Linguagem | Java 25 |
-| Interface desktop | JavaFX 25, FXML e CSS |
-| Camada de negócio | Spring Boot 4.2.0 |
-| Persistência | Spring Data JPA / Hibernate |
-| Banco de dados | PostgreSQL 18 |
-| Migrations | Flyway (V1–V8) |
-| Segurança | BCrypt / Spring Security Crypto |
-| Build e testes | Maven Wrapper, JUnit 5 e GitHub Actions |
+- Java 25
+- Spring Boot 4.2 (Spring Data JPA / Hibernate)
+- JavaFX 25 (FXML e CSS)
+- PostgreSQL 18
+- Flyway
+- Spring Security Crypto (`BCryptPasswordEncoder`)
+- Maven Wrapper, JUnit e GitHub Actions
 
-## Arquitetura
+## Estrutura do Projeto
+
+Esta é a estrutura principal do repositório e das pastas geradas durante a execução ou o empacotamento:
+
+```text
+NexoPDV-Sistema-Comercial/
+├── .github/workflows/          # Integração contínua com GitHub Actions
+├── Docs/                       # Capturas de tela e exemplos de comprovante
+├── cupons/                     # Comprovantes TXT (gerada durante a execução)
+├── backups/                    # Backups SQL (gerada durante a execução)
+├── dist/                       # Imagem da aplicação (gerada após o build)
+│   └── NexoPDV/
+│       └── NexoPDV.exe         # Aplicativo desktop Windows
+├── src/
+│   ├── main/
+│   │   ├── java/               # Código-fonte Java
+│   │   └── resources/          # FXML, CSS e migrations Flyway (V1–V8)
+│   └── test/                   # Testes unitários e de integração
+├── target/                     # Artefatos compilados pelo Maven (gerada)
+├── mvnw / mvnw.cmd              # Maven Wrapper
+├── gerar-executavel.bat         # Script para empacotar a aplicação Windows
+├── validar-migrations.ps1       # Script para verificar migrations em base descartável
+├── pom.xml                     # Dependências e configuração do projeto
+└── README.md                   # Documentação
+```
+
+As pastas `cupons/`, `backups/`, `dist/`, `target/` e `relatorios/` são geradas localmente e não são versionadas.
+
+### Arquitetura
 
 ```mermaid
 flowchart TD
@@ -48,158 +81,242 @@ flowchart TD
 - `dto/`: dados transportados entre interface e serviços.
 - `service/`: regras de negócio, transações, autenticação, relatórios e backups.
 - `repository/`: consultas e persistência.
-- `ui/`: controladores JavaFX e diálogos separados.
+- `ui/`: controladores JavaFX e diálogos.
 - `src/main/resources/db/migration/`: histórico versionado do schema.
 
-A aplicação executa localmente, sem um servidor HTTP exposto. O estoque é atualizado na mesma transação da venda e o fechamento consulta os valores do turno no banco. A revisão utiliza bloqueios de registros, versionamento otimista dos produtos e validações no serviço.
+A aplicação executa localmente, sem servidor HTTP exposto. As vendas e as atualizações de estoque usam transações, bloqueios de registros e versionamento otimista dos produtos.
 
-## Pré-requisitos
+## Como Baixar e Executar
 
-- JDK 25 instalado (`java -version` e `JAVA_HOME`).
-- PostgreSQL 18 em execução, com permissão para criar/usar bancos de dados locais.
-- Conexão de rede para a primeira resolução das dependências do Maven Wrapper.
-- `pg_dump` compatível com a versão do servidor para gerar backups.
-- Windows com `jpackage` do JDK 25 para o empacotamento distribuível.
+### Pré-requisitos
 
-## Como executar
+- **JDK 25** instalado; inclua o `jpackage` para empacotar a aplicação no Windows.
+- **Maven Wrapper** (`mvnw` / `mvnw.cmd`) e conexão de rede para a primeira resolução das dependências; não é necessário instalar o Maven globalmente.
+- **PostgreSQL 18** em execução, com permissão para criar/usar bancos de dados locais.
+- **`pg_dump`** compatível com o servidor PostgreSQL para gerar backups.
 
-Clone o repositório e entre na raiz:
+Confirme que o Java e o Maven usam o mesmo JDK 25:
+
+```powershell
+java -version
+.\mvnw.cmd -v
+```
+
+Se o Maven mostrar outra versão do Java, ajuste `JAVA_HOME` e o `PATH` antes de continuar.
+
+### 1. Baixar o Projeto
+
+**Opção A — Via Git**
 
 ```bash
 git clone https://github.com/SAINTPHARD/NexoPDV-Sistema-Comercial.git
 cd NexoPDV-Sistema-Comercial
 ```
 
-Crie um banco vazio chamado `nexo_db` no PostgreSQL. O Flyway prepara o schema automaticamente ao iniciar a aplicação.
+**Opção B — Via download ZIP**
 
-### Windows (PowerShell 5.1 ou superior)
+1. Na página do repositório GitHub, clique no botão verde **Code**.
+2. Selecione **Download ZIP**.
+3. Extraia o conteúdo em uma pasta e abra o terminal na raiz do projeto extraído.
+
+### 2. Configurar o Banco de Dados
+
+1. Abra o **pgAdmin** ou o terminal `psql` do PostgreSQL 18 e crie um banco vazio, somente se ele ainda não existir:
+
+```sql
+CREATE DATABASE nexo_db;
+```
+
+2. No **PowerShell 5.1 ou superior**, configure a conexão. Use a senha real do PostgreSQL quando o terminal solicitar, sem registrá-la em código ou no README:
 
 ```powershell
 $env:DB_USERNAME="postgres"
 $env:DB_PASSWORD=[System.Net.NetworkCredential]::new('', (Read-Host "Senha do banco" -AsSecureString)).Password
+```
 
-# Somente na primeira configuração ou após a migração de contas legadas.
+O endereço padrão é `jdbc:postgresql://localhost:5432/nexo_db`. Para outra configuração, defina `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` no ambiente. Utilize uma conta PostgreSQL com privilégios adequados; evite o superusuário em produção.
+
+As tabelas e os dados iniciais serão preparados automaticamente pelo Flyway na primeira execução.
+
+### 3. Configurar as credenciais iniciais do PDV
+
+Na primeira execução ou após a migração de credenciais legadas, defina duas senhas fortes e **diferentes** (mínimo de 12 caracteres, máximo de 72 bytes em UTF-8):
+
+```powershell
 $env:NEXO_ADMIN_INITIAL_PASSWORD=[System.Net.NetworkCredential]::new('', (Read-Host "Nova senha exclusiva do administrador" -AsSecureString)).Password
 $env:NEXO_OPERATOR_INITIAL_PASSWORD=[System.Net.NetworkCredential]::new('', (Read-Host "Nova senha exclusiva do operador" -AsSecureString)).Password
+```
 
+As contas iniciais são `admin` e `caixa`. As variáveis são usadas somente para contas pendentes; credenciais válidas não são sobrescritas. Depois da configuração, remova as variáveis de senha inicial do ambiente.
+
+> Ao atualizar um banco existente, faça um backup antes de iniciar. A V7 bloqueia senhas legadas em texto simples e o provisionamento também detecta as senhas de demonstração das contas iniciais já convertidas para BCrypt. Contas legadas adicionais exigem redefinição administrativa segura. Não versione senhas, dumps ou dados de clientes.
+
+### 4. Executar o Sistema
+
+Com o banco e as variáveis de ambiente configurados no mesmo terminal:
+
+**Via Maven (desenvolvimento no Windows)**
+
+```powershell
 .\mvnw.cmd javafx:run
 ```
 
-### Linux/macOS (terminal Bash)
+O plugin Spring Boot também está configurado para a classe `Launcher`; alternativamente, utilize `.\mvnw.cmd spring-boot:run`.
+
+**Via executável desktop (Windows, após gerar o build)**
+
+```powershell
+.\dist\NexoPDV\NexoPDV.exe
+```
+
+**Via Maven (Linux/macOS, terminal Bash)**
 
 ```bash
 export DB_USERNAME=postgres
 read -rs -p "Senha do banco: " DB_PASSWORD; echo
 export DB_PASSWORD
+# Somente na primeira configuração ou se as contas estiverem pendentes:
 read -rs -p "Nova senha do administrador: " NEXO_ADMIN_INITIAL_PASSWORD; echo
 export NEXO_ADMIN_INITIAL_PASSWORD
 read -rs -p "Nova senha do operador: " NEXO_OPERATOR_INITIAL_PASSWORD; echo
 export NEXO_OPERATOR_INITIAL_PASSWORD
-
 bash ./mvnw javafx:run
 ```
 
-A conexão padrão usa `jdbc:postgresql://localhost:5432/nexo_db`. Para outra configuração, defina `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` no ambiente. Para produção, utilize um usuário PostgreSQL com privilégios mínimos, em vez do superusuário.
-
-### Configuração segura das contas locais
-
-As contas de demonstração `admin` e `caixa` são configuradas com **senhas diferentes**, de pelo menos 12 caracteres e no máximo 72 bytes em UTF-8. As variáveis de senha inicial são usadas somente para redefinir contas pendentes; usuários com credenciais válidas não são sobrescritos. Não versione senhas, dumps ou dados de clientes.
-
-Ao atualizar uma base existente, faça um backup antes de iniciar. A V7 invalida credenciais legadas em texto simples; a inicialização também detecta senhas de demonstração já convertidas para BCrypt nas duas contas iniciais. Usuários legados adicionais ficam bloqueados até uma redefinição administrativa segura. Se uma conta inicial estiver pendente, configure a variável correspondente e reinicie. Ao concluir a configuração, remova as variáveis de senha inicial do ambiente. Não use as senhas históricas de demonstração.
-
-## Atalhos
+## Atalhos do PDV
 
 | Tecla | Operação |
 |---|---|
-| F2 | Buscar produto |
-| F4 | Cancelar último item |
-| F5 | Finalizar venda |
-| F6 | Informar CPF/CNPJ do consumidor (opcional) |
-| F7 | Gestão de produtos |
-| F8 | Cancelar venda em andamento |
-| F10 | Menu do caixa, movimentos, fechamento e backup |
-| F11 | Relatórios gerenciais |
-| F12 | Histórico e reimpressão |
-| Ctrl+L | Trocar operador |
+| `F2` | Buscar produto |
+| `F4` | Cancelar último item |
+| `F5` | Finalizar venda |
+| `F6` | Informar CPF/CNPJ do consumidor (opcional) |
+| `F7` | Gestão de produtos |
+| `F8` | Cancelar venda em andamento |
+| `F10` | Menu do caixa, movimentações, fechamento e backup |
+| `F11` | Relatórios gerenciais |
+| `F12` | Histórico e reimpressão |
+| `Ctrl+L` | Trocar operador |
 
-Algumas funções exigem ADMIN ou autorização de supervisor. Finalize ou cancele uma venda antes de trocar o operador.
+Algumas operações exigem o perfil ADMIN ou a autorização de supervisor. Finalize ou cancele uma venda antes de trocar o operador.
 
-## Testes e validação
+## Testes e Validação
 
-Os testes de integração utilizam **bancos descartáveis dedicados**, distintos de `nexo_db`. Crie `nexo_db_test` e `nexo_db_teste` em um PostgreSQL local para executar o conjunto padrão. Os testes de venda limpam tabelas do primeiro banco; nunca use dados reais.
+Os testes de integração usam bancos descartáveis, separados do banco operacional `nexo_db`:
+
+| Banco | Finalidade |
+|---|---|
+| `nexo_db_test` | Integração de vendas e autenticação |
+| `nexo_db_teste` | Validação das migrations em base limpa |
+| `nexo_db_upgrade_test` | Atualização de V6 para V8; deve estar vazio |
+
+**Nunca utilize dados reais nesses bancos:** os testes de venda limpam tabelas. Crie os bancos exclusivos de teste e configure as credenciais correspondentes.
 
 ```powershell
 $env:DB_USERNAME_TEST="postgres"
 $env:DB_PASSWORD_TEST=[System.Net.NetworkCredential]::new('', (Read-Host "Senha do banco de teste" -AsSecureString)).Password
-.\mvnw.cmd -B clean verify
+$env:NEXO_RUN_UPGRADE_TEST="true"
+.\mvnw.cmd -B -ntp clean verify
 ```
 
-No Linux/macOS, use `bash ./mvnw -B clean verify` após definir as variáveis de teste. O teste de upgrade V6→V8 exige um terceiro banco **vazio e descartável**, `nexo_db_upgrade_test`, e a variável `NEXO_RUN_UPGRADE_TEST=true`. O restante da suíte é executado normalmente sem essa variável. A CI cria os três bancos e habilita o teste de upgrade.
+Sem `NEXO_RUN_UPGRADE_TEST=true`, o teste de upgrade é ignorado. No Linux/macOS, use `bash ./mvnw -B -ntp clean verify` após configurar as variáveis de teste. O workflow do GitHub Actions cria os três bancos descartáveis e executa a suíte.
 
-Para validar as migrations do zero no Windows:
+Para verificar as migrations do zero no Windows, use `.\validar-migrations.ps1` somente depois de confirmar que `nexo_db_teste` é descartável: o script recria esse banco.
+
+## Compilação e Empacotamento (Gerar o `.exe`)
+
+### 1. Gerar o `.jar` executável
+
+Depois de concluir a suíte de testes com sucesso, na raiz do projeto execute:
 
 ```powershell
-.\validar-migrations.ps1
+.\mvnw.cmd -B -ntp clean package -DskipTests
 ```
 
-**Atenção:** esse script recria exclusivamente `nexo_db_teste`; confirme que se trata de um banco de teste descartável antes de executá-lo.
+O JAR do Spring Boot será gerado em `target/system-0.0.1-SNAPSHOT.jar`. A opção `-DskipTests` evita repetir os testes durante o empacotamento; não substitui a validação anterior.
 
-## Gerar o executável (Windows)
+### 2. Gerar o executável desktop com `jpackage`
 
-Depois de executar os testes com sucesso, utilize:
+O repositório inclui o script de empacotamento para Windows, que valida o JDK 25, prepara apenas o JAR de distribuição e usa o `jpackage` para gerar a imagem da aplicação:
 
 ```powershell
 .\gerar-executavel.bat
 ```
 
-O script empacota o JAR e gera uma imagem de aplicação em `dist/NexoPDV/NexoPDV.exe` utilizando o JDK 25. A pasta `dist`, os backups, os cupons TXT e os relatórios não são versionados. O empacotamento não substitui a validação anterior dos testes.
+O script substitui a imagem anterior em `dist/NexoPDV`. Se você precisar preservá-la, copie essa pasta antes de executar.
 
-## Demonstração visual
+Ao final, a aplicação estará disponível em **`dist/NexoPDV/NexoPDV.exe`**. Mantenha a pasta completa `NexoPDV/` ao distribuir a imagem, pois ela inclui os arquivos e a runtime necessários.
 
-Capturas da versão demonstrativa anterior à revisão final; a conferência física de caixa foi acrescentada posteriormente.
+Para quem prefere executar o `jpackage` manualmente, o roteiro equivalente é:
+
+```powershell
+New-Item -ItemType Directory -Force ".\target\dist-input" | Out-Null
+Copy-Item ".\target\system-0.0.1-SNAPSHOT.jar" ".\target\dist-input\" -Force
+
+# Escolha um destino sem imagem anterior ou mova a pasta antiga antes de continuar.
+& "$env:JAVA_HOME\bin\jpackage.exe" `
+  --type app-image `
+  --name "NexoPDV" `
+  --app-version "1.0.0" `
+  --vendor "Nexo System" `
+  --input ".\target\dist-input" `
+  --main-jar "system-0.0.1-SNAPSHOT.jar" `
+  --main-class org.springframework.boot.loader.launch.JarLauncher `
+  --dest ".\dist"
+```
+
+## Demonstração Visual
+
+As capturas abaixo são da versão demonstrativa anterior à revisão final. A conferência física do caixa foi acrescentada posteriormente.
 
 ### Tela Principal do PDV
+
 Frente de caixa ágil com leitura de código de barras, multiplicação (`3*codigo`), resumo do último item e atalhos de teclado.
 
 ![Tela Principal do PDV](Docs/Capturar_1.PNG)
 
 ### Tela de Venda em Andamento
+
 Registro de itens no cupom com cálculo automático do subtotal e identificação do produto.
 
 ![Tela de Venda em Andamento](Docs/Capturar_2.PNG)
 
 ### Comprovante de Venda
+
 Pré-visualização do cupom não fiscal logo após a conclusão da venda.
 
 ![Comprovante de Venda](Docs/Capturar_3.PNG)
 
-### Comprovante de Venda (Segundo Exemplo)
-Outra venda concluída, com dois itens registrados, pagamento em dinheiro e cálculo de troco.
+### Comprovante de Venda (Visão Alternativa)
+
+Segundo exemplo de venda concluída, com pagamento em dinheiro e cálculo de troco.
 
 ![Segundo exemplo de comprovante não fiscal](Docs/comprovante-venda-2.webp)
 
 ### Fechamento de Caixa (`F10`)
-Estado de caixa fechado e resumo do turno com fundo inicial, vendas em dinheiro, suprimentos, sangrias e saldo previsto. A revisão final também registra o valor efetivamente contado e a diferença de caixa.
 
-![Fechamento da Caixa](Docs/fechamento-caixa.webp)
+Estado de caixa fechado e resumo completo do turno com fundo inicial, vendas em dinheiro, suprimentos, sangrias e saldo previsto, com opções para salvar em TXT ou imprimir. A revisão final também registra o valor efetivamente contado e a diferença.
+
+![Fechamento de Caixa](Docs/fechamento-caixa.webp)
 
 ![Resumo do Fechamento de Caixa](Docs/resumo-fechamento-caixa.png)
 
 ### Exemplo de Cupom Não Fiscal
+
 ![Exemplo de Cupom Não Fiscal](Docs/exemplo-cupom.png)
 
 - [Visualizar exemplo de cupom em PDF](Docs/Cupom_fiscal.pdf)
 
-## Limitações e evolução
+## Limitações e Evolução
 
-- O projeto não emite documento fiscal, não processa pagamentos online e não possui integração comprovada com balanças ou ESC/POS; a impressão usa o recurso disponível no sistema operacional.
-- O documento do consumidor é opcional e possui validação de formato básico; não há integração com serviços de validação cadastral.
-- As capturas demonstram dados fictícios. O histórico legado pode não possuir identificação de operador ou snapshots de produtos, e esses dados não são inventados durante a migration.
-- Antes de uso operacional, valide instalação, impressão, concorrência, restauração dos backups, proteção de dados e fluxos de autenticação em ambiente controlado.
+- O comprovante é não fiscal; o sistema não processa pagamentos online nem possui integração comprovada com balanças ou ESC/POS. A impressão usa o recurso disponível no sistema operacional.
+- CPF/CNPJ do consumidor é opcional e recebe validação básica de formato; não há consulta cadastral externa.
+- Registros legados podem não possuir identificação de operador ou dados históricos dos produtos; as migrations não inventam essas informações.
+- Antes do uso operacional, valide as migrations, instalação, impressão, concorrência, restauração de backup, proteção de dados e autenticação em ambiente controlado.
 
 ## Autor
 
-Robedson Saint Phard — Bacharel em Ciência da Computação.
+**Robedson Saint Phard** — Bacharel em Ciência da Computação.
 
 [Perfil no GitHub](https://github.com/SAINTPHARD)
 
