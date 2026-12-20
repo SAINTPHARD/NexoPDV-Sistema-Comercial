@@ -40,6 +40,13 @@ Frente de caixa ágil com leitura de código de barras, multiplicação (`3*codi
 ### Tela de Venda em Andamento
 Registro de itens no cupom com cálculo automático do subtotal e identificação do produto.
 
+![Tela de Venda em Andamento](Docs/Capturar_2.PNG)
+
+### Comprovante de Venda
+Pré-visualização do cupom não fiscal logo após a conclusão da venda.
+
+![Comprovante de Venda](Docs/Capturar_3.PNG)
+
 ### Venda em Andamento (Visão Alternativa)
 ![Venda em Andamento #2](Docs/venda-andamento-2.png)
 
