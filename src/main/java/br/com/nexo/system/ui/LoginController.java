@@ -14,6 +14,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
 @Component
+@org.springframework.context.annotation.Scope("prototype")
 public class LoginController {
     private final AuthService authService;
     private final JavaFxNavigationService navigationService;
@@ -47,6 +48,7 @@ public class LoginController {
             txtSenha.requestFocus();
             return;
         }
+        txtSenha.clear();
         Usuario usuario = authService.getUsuarioLogado();
         Stage stage = (Stage) txtLogin.getScene().getWindow();
         stage.setTitle("Nexo PDV - " + usuario.getNome());

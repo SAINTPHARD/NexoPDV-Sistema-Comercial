@@ -64,6 +64,11 @@ public class Venda {
     @OneToMany(mappedBy = "venda", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemVenda> itens = new ArrayList<>();
 
+    @Column(name = "operador_id")
+    private Long operadorId;
+    @Column(name = "operador_nome", length = 120)
+    private String operadorNome;
+
     // Construtor público exigido pelo JPA.
     public Venda() { }
 
@@ -105,5 +110,11 @@ public class Venda {
         if (itens != null) {
             itens.forEach(this::adicionarItem);
         }
+    }
+    public Long getOperadorId() { return operadorId; }
+    public String getOperadorNome() { return operadorNome; }
+    public void registrarOperador(Usuario usuario) {
+        this.operadorId = usuario.getId();
+        this.operadorNome = usuario.getNome();
     }
 }

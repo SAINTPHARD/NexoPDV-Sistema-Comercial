@@ -26,6 +26,15 @@ public class Caixa { // Representa um turno operacional.
     private BigDecimal valorFechamento; // Guarda o saldo contado ao fechar.
     @Column(name = "status", nullable = false, length = 20) // Mapeia o estado do turno.
     private String status = "ABERTO"; // Inicia o caixa como aberto.
+    @Column(name = "operador_abertura_id")
+    private Long operadorAberturaId;
+    @Column(name = "operador_fechamento_id")
+    private Long operadorFechamentoId;
+    @Column(name = "valor_contado", precision = 12, scale = 2)
+    private BigDecimal valorContado;
+    @Column(name = "diferenca_caixa", precision = 12, scale = 2)
+    private BigDecimal diferencaCaixa;
+
     public Caixa() { } // Fornece construtor exigido pelo JPA.
     public Long getId() { return id; } // Retorna o identificador.
     public void setId(Long id) { this.id = id; } // Atualiza o identificador.
@@ -39,4 +48,14 @@ public class Caixa { // Representa um turno operacional.
     public void setValorFechamento(BigDecimal valorFechamento) { this.valorFechamento = valorFechamento; } // Atualiza o saldo contado.
     public String getStatus() { return status; } // Retorna o status atual.
     public void setStatus(String status) { this.status = status; } // Atualiza o status atual.
+    public Long getOperadorAberturaId() { return operadorAberturaId; }
+    public void setOperadorAberturaId(Long id) { operadorAberturaId = id; }
+    public Long getOperadorFechamentoId() { return operadorFechamentoId; }
+    public void setOperadorFechamentoId(Long id) { operadorFechamentoId = id; }
+    public BigDecimal getValorContado() { return valorContado; }
+    public BigDecimal getDiferencaCaixa() { return diferencaCaixa; }
+    public void registrarContagem(BigDecimal contado, BigDecimal previsto) {
+        valorContado = contado;
+        diferencaCaixa = contado.subtract(previsto);
+    }
 }

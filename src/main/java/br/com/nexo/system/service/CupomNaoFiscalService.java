@@ -17,18 +17,32 @@ import org.springframework.stereotype.Service;
 import br.com.nexo.system.domain.MovimentacaoCaixa;
 import br.com.nexo.system.domain.Venda;
 import br.com.nexo.system.service.CaixaService.ResumoFechamento;
-import br.com.nexo.system.ui.PdvController.ItemCupomRow;
+import br.com.nexo.system.dto.ItemCupomRow;
 
 /** Gera comprovantes de venda e fechamento para impressão térmica. */
 @Service
 public class CupomNaoFiscalService {
     private static final int LARGURA = 48;
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-    private final NumberFormat numeroPtBr = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
+
 
     /** Gera o comprovante compacto da venda. */
     public String gerarTextoCupom(Venda venda, List<ItemCupomRow> itens) {
-        return gerarTextoCupom(venda, itens, "");
+        return gerarTextoCupom(venda, itens, venda.getOperadorNome() == null ? "Não registrado" : venda.getOperadorNome());
+    }
+
+    public String gerarTextoCupom(Venda venda) {
+        var linhas = new java.util.ArrayList<ItemCupomRow>();
+        int numero = 1;
+        for (var item : venda.getItens()) {
+            if (Boolean.TRUE.equals(item.getCancelado())) continue;
+            var produto = item.getProduto();
+            linhas.add(new ItemCupomRow(numero++, produto.getId(),
+                    item.getDescricaoSnapshot() != null ? item.getCodigoBarrasSnapshot() : produto.getCodigoBarras(),
+                    item.getDescricaoSnapshot() != null ? item.getDescricaoSnapshot() : produto.getDescricao(),
+                    item.getQuantidade(), item.getPrecoUnitario(), item.getSubtotal()));
+        }
+        return gerarTextoCupom(venda, linhas);
     }
 
     /** Gera o comprovante da venda com identificação do operador. */
@@ -79,12 +93,16 @@ public class CupomNaoFiscalService {
                 .append("ABERTURA: ").append(DATA_HORA.format(resumo.dataAbertura())).append('\n')
                 .append("FECHAMENTO: ").append(DATA_HORA.format(resumo.dataFechamento())).append('\n')
                 .append(alinharEsquerdaDireita("FUNDO INICIAL", moeda(resumo.fundoInicial()))).append('\n')
-                .append(alinharEsquerdaDireita("VENDAS CONCLUIDAS (" + resumo.quantidadeVendas() + ")",
-                        moeda(resumo.totalVendas()))).append('\n')
+                .append(alinharEsquerdaDireita("VENDAS EM DINHEIRO", moeda(resumo.totalVendas()))).append('\n')
+                .append("VENDAS CONCLUIDAS: ").append(resumo.quantidadeVendas()).append('\n')
                 .append(alinharEsquerdaDireita("SUPRIMENTOS", moeda(resumo.totalSuprimentos()))).append('\n')
                 .append(alinharEsquerdaDireita("SANGRIAS", moeda(resumo.totalSangrias()))).append('\n')
-                .append(alinharEsquerdaDireita("SALDO FINAL EM CAIXA", moeda(resumo.saldoFinal()))).append('\n')
-                .append("-".repeat(LARGURA)).append('\n')
+                .append(alinharEsquerdaDireita("SALDO PREVISTO", moeda(resumo.saldoFinal()))).append('\n');
+        if (resumo.valorContado() != null) {
+            texto.append(alinharEsquerdaDireita("VALOR CONTADO", moeda(resumo.valorContado()))).append('\n')
+                 .append(alinharEsquerdaDireita("DIFERENCA", moeda(resumo.diferenca()))).append('\n');
+        }
+        texto.append("-".repeat(LARGURA)).append('\n')
                 .append("MOVIMENTACOES MANUAIS\n");
         for (MovimentacaoCaixa movimento : resumo.movimentacoes()) {
             texto.append(DATA_HORA.format(movimento.getDataHora())).append('\n')
@@ -135,7 +153,7 @@ public class CupomNaoFiscalService {
 
     private String codigoCurto(String codigo) {
         String digitos = codigo == null ? "" : codigo.replaceAll("\\D", "");
-        return digitos.length() <= 6 ? String.format(Locale.ROOT, "%06s", digitos).replace(' ', '0')
+        return digitos.length() <= 6 ? String.format(Locale.ROOT, "%6s", digitos).replace(' ', '0')
                 : digitos.substring(digitos.length() - 6);
     }
 
@@ -150,6 +168,7 @@ public class CupomNaoFiscalService {
     }
 
     private String decimal(BigDecimal valor) {
+        NumberFormat numeroPtBr = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
         numeroPtBr.setMinimumFractionDigits(2);
         numeroPtBr.setMaximumFractionDigits(2);
         return numeroPtBr.format(valor == null ? BigDecimal.ZERO : valor.setScale(2, RoundingMode.HALF_UP));

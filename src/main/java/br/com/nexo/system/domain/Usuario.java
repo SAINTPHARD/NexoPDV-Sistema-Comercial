@@ -30,6 +30,21 @@ public class Usuario {
     @Column(name = "ativo", nullable = false)
     private Boolean ativo = true;
 
+    @Column(name = "redefinicao_pendente", nullable = false)
+    private boolean redefinicaoPendente;
+
+    public boolean isRedefinicaoPendente() { return redefinicaoPendente; }
+    public void exigirRedefinicao() {
+        senha = "{RESET_REQUIRED}";
+        ativo = false;
+        redefinicaoPendente = true;
+    }
+    public void concluirRedefinicao(String novaSenha, PasswordEncoder encoder) {
+        definirSenha(novaSenha, encoder);
+        redefinicaoPendente = false;
+        ativo = true;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getNome() { return nome; }

@@ -45,6 +45,11 @@ public class ItemVenda {
     private BigDecimal subtotal;
 
     // Campo existente na V1; novas linhas começam não canceladas.
+    @Column(name = "codigo_barras_snapshot", length = 50)
+    private String codigoBarrasSnapshot;
+    @Column(name = "descricao_snapshot", length = 150)
+    private String descricaoSnapshot;
+
     @Column(name = "cancelado", nullable = false)
     private Boolean cancelado = false;
 
@@ -66,4 +71,10 @@ public class ItemVenda {
     public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
     public Boolean getCancelado() { return cancelado; }
     public void setCancelado(Boolean cancelado) { this.cancelado = cancelado; }
+    public String getCodigoBarrasSnapshot() { return codigoBarrasSnapshot; }
+    public String getDescricaoSnapshot() { return descricaoSnapshot; }
+    public void registrarProduto(Produto produto) {
+        codigoBarrasSnapshot = produto.getCodigoBarras();
+        descricaoSnapshot = produto.getDescricao();
+    }
 }

@@ -18,6 +18,10 @@ public class Produto {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Version
+    @Column(name = "versao", nullable = false)
+    private Long versao;
+
     // O schema permite código de barras nulo, mas mantém a unicidade dos códigos informados.
     @Column(name = "codigo_barras", unique = true)
     private String codigoBarras;
