@@ -5,7 +5,10 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -15,6 +18,8 @@ import org.springframework.context.ConfigurableApplicationContext;
  */
 @SpringBootApplication // Configura component scan, auto-configuração e contexto Spring.
 public class SystemApplication extends Application {
+
+	private static final Logger LOG = LoggerFactory.getLogger(SystemApplication.class);
 
 	// Contexto usado para injetar repositórios e serviços nos controladores JavaFX.
 	private ConfigurableApplicationContext springContext;
@@ -39,6 +44,18 @@ public class SystemApplication extends Application {
 		FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
 		loader.setControllerFactory(springContext::getBean);
 		Parent root = loader.load();
+		// Login e PDV compartilham a mesma Stage, preservando o ícone na navegação.
+		var recursoIcone = SystemApplication.class.getResource("/icons/NexoPDV.png");
+		if (recursoIcone != null) {
+			Image icone = new Image(recursoIcone.toExternalForm());
+			if (!icone.isError()) {
+				primaryStage.getIcons().setAll(icone);
+			} else {
+				LOG.warn("Não foi possível carregar o ícone do Nexo PDV.", icone.getException());
+			}
+		} else {
+			LOG.warn("Ícone do Nexo PDV não encontrado nos recursos da aplicação.");
+		}
 		primaryStage.setTitle("Nexo PDV - Acesso");
 		primaryStage.setScene(new Scene(root));
 		primaryStage.centerOnScreen();

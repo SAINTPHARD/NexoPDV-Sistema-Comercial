@@ -42,6 +42,7 @@ Esta é a estrutura principal do repositório e das pastas geradas durante a exe
 ```text
 NexoPDV-Sistema-Comercial/
 ├── .github/workflows/          # Integração contínua com GitHub Actions
+├── assets/                     # Ícone ICO do executável Windows
 ├── Docs/                       # Capturas de tela e exemplos de comprovante
 ├── cupons/                     # Comprovantes TXT (gerada durante a execução)
 ├── backups/                    # Backups SQL (gerada durante a execução)
@@ -51,7 +52,7 @@ NexoPDV-Sistema-Comercial/
 ├── src/
 │   ├── main/
 │   │   ├── java/               # Código-fonte Java
-│   │   └── resources/          # FXML, CSS e migrations Flyway (V1–V8)
+│   │   └── resources/          # FXML, CSS, ícone PNG e migrations Flyway (V1–V8)
 │   └── test/                   # Testes unitários e de integração
 ├── target/                     # Artefatos compilados pelo Maven (gerada)
 ├── mvnw / mvnw.cmd              # Maven Wrapper
@@ -260,11 +261,14 @@ Copy-Item ".\target\system-0.0.1-SNAPSHOT.jar" ".\target\dist-input\" -Force
   --name "NexoPDV" `
   --app-version "1.0.0" `
   --vendor "Nexo System" `
+  --icon ".\assets\NexoPDV.ico" `
   --input ".\target\dist-input" `
   --main-jar "system-0.0.1-SNAPSHOT.jar" `
   --main-class org.springframework.boot.loader.launch.JarLauncher `
   --dest ".\dist"
 ```
+
+O executável incorpora `assets/NexoPDV.ico` usando `jpackage --icon`. O ícone da janela de login e da tela principal é carregado de `src/main/resources/icons/NexoPDV.png` pela JavaFX. Ambos representam a mesma identidade visual.
 
 ## Demonstração Visual
 

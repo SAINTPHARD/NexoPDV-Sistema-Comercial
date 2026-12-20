@@ -7,6 +7,11 @@ if not exist "mvnw.cmd" (
     exit /b 1
 )
 
+if not exist "assets\NexoPDV.ico" (
+    echo ERRO: Icone assets\NexoPDV.ico nao encontrado.
+    exit /b 1
+)
+
 where jpackage >nul 2>nul
 if errorlevel 1 (
     echo ERRO: jpackage nao foi encontrado. Configure o JDK 25 no PATH.
@@ -50,6 +55,7 @@ jpackage --type app-image ^
   --name "NexoPDV" ^
   --app-version "1.0.0" ^
   --vendor "Nexo System" ^
+  --icon "%~dp0assets\NexoPDV.ico" ^
   --input target\dist-input ^
   --main-jar system-0.0.1-SNAPSHOT.jar ^
   --main-class org.springframework.boot.loader.launch.JarLauncher ^
