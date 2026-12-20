@@ -6,6 +6,7 @@
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-316192?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Flyway](https://img.shields.io/badge/Flyway-Migrations-CC0200?style=for-the-badge&logo=flyway&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-Build-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-yellow?style=for-the-badge)](LICENSE)
 
 Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Boot 4.2**, **JavaFX 25** e **PostgreSQL 18**, focado em agilidade na frente de caixa, controle de turnos, integridade de estoque e segurança.
 
@@ -322,4 +323,10 @@ Estado de caixa fechado e resumo completo do turno com fundo inicial, vendas em 
 
 ## Licença
 
-Licença de distribuição ainda não definida pelo autor.
+Este projeto é distribuído sob a **Licença MIT (MIT License)**.
+
+Copyright (c) 2026 Robedson Saint Phard.
+
+A licença permite usar, copiar, modificar, distribuir, sublicenciar e comercializar o software, inclusive para fins comerciais, desde que o aviso de direitos autorais e o texto da licença sejam mantidos nas cópias ou em partes substanciais do software. O software é fornecido sem garantias, nos termos da licença.
+
+Consulte o texto integral em [LICENSE](LICENSE). As dependências e os componentes de terceiros permanecem sujeitos às respectivas licenças.
