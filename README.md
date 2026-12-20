@@ -48,13 +48,15 @@ Pré-visualização do cupom não fiscal logo após a conclusão da venda.
 
 ![Comprovante de Venda](Docs/Capturar_3.PNG)
 
-### Venda em Andamento (Visão Alternativa)
-![Venda em Andamento #2](Docs/venda-andamento-2.png)
+### Comprovante de Venda (Segundo Exemplo)
+Outra venda concluída, com dois itens registrados, pagamento em dinheiro e cálculo de troco.
+
+![Segundo exemplo de comprovante não fiscal](Docs/comprovante-venda-2.webp)
 
 ### Fechamento de Caixa (`F10`)
 Estado de caixa fechado e resumo completo do turno com fundo inicial, vendas concluídas, suprimentos, sangrias e saldo final, com opções para salvar em TXT ou imprimir.
 
-![Fechamento da Caixa](Docs/fechamento-caixa.png)
+![Fechamento da Caixa](Docs/fechamento-caixa.webp)
 
 ![Resumo do Fechamento de Caixa](Docs/resumo-fechamento-caixa.png)
 
