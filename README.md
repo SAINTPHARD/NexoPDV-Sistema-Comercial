@@ -72,20 +72,20 @@ cd NexoPDV-Sistema-Comercial
 
 Crie um banco vazio chamado `nexo_db` no PostgreSQL. O Flyway prepara o schema automaticamente ao iniciar a aplicação.
 
-### Windows (PowerShell)
+### Windows (PowerShell 5.1 ou superior)
 
 ```powershell
 $env:DB_USERNAME="postgres"
-$env:DB_PASSWORD=Read-Host "Senha do banco" -MaskInput
+$env:DB_PASSWORD=[System.Net.NetworkCredential]::new('', (Read-Host "Senha do banco" -AsSecureString)).Password
 
 # Somente na primeira configuração ou após a migração de contas legadas.
-$env:NEXO_ADMIN_INITIAL_PASSWORD=Read-Host "Nova senha exclusiva do administrador" -MaskInput
-$env:NEXO_OPERATOR_INITIAL_PASSWORD=Read-Host "Nova senha exclusiva do operador" -MaskInput
+$env:NEXO_ADMIN_INITIAL_PASSWORD=[System.Net.NetworkCredential]::new('', (Read-Host "Nova senha exclusiva do administrador" -AsSecureString)).Password
+$env:NEXO_OPERATOR_INITIAL_PASSWORD=[System.Net.NetworkCredential]::new('', (Read-Host "Nova senha exclusiva do operador" -AsSecureString)).Password
 
 .\mvnw.cmd javafx:run
 ```
 
-### Linux/macOS (terminal)
+### Linux/macOS (terminal Bash)
 
 ```bash
 export DB_USERNAME=postgres
@@ -130,7 +130,7 @@ Os testes de integração utilizam **bancos descartáveis dedicados**, distintos
 
 ```powershell
 $env:DB_USERNAME_TEST="postgres"
-$env:DB_PASSWORD_TEST=Read-Host "Senha do banco de teste" -MaskInput
+$env:DB_PASSWORD_TEST=[System.Net.NetworkCredential]::new('', (Read-Host "Senha do banco de teste" -AsSecureString)).Password
 .\mvnw.cmd -B clean verify
 ```
 
