@@ -37,10 +37,10 @@ Frente de caixa ágil com leitura de código de barras, multiplicação (`3*codi
 
 ![Tela Principal do PDV](Docs/Capturar_1.PNG)
 
-### Tela do Sistema 2
+### Tela de Venda em Andamento
 ![Tela do Sistema 2](Docs/Capturar_2.PNG)
 
-### Tela do Sistema 3
+### Comprovante de Venda / Fechamento
 ![Tela do Sistema 3](Docs/Capturar_3.PNG)
 
 ### Exemplo de Cupom Não Fiscal
