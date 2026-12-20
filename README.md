@@ -29,7 +29,8 @@ Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Bo
 2. Defina a variável de ambiente `DB_PASSWORD` com a senha do seu usuário `postgres`:
    ```powershell
    $env:DB_PASSWORD="SUA_SENHA"
-   
+   ```
+
 ## Demonstração Visual
 
 ### Tela Principal do PDV
