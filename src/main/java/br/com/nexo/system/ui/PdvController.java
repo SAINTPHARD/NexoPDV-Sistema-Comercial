@@ -1201,35 +1201,35 @@ public class PdvController {
             return;
         }
 
+        List<ItemCupomRow> itensVendidosCopia = List.copyOf(itensCupom);
+        Venda vendaSalva;
         try {
-            List<ItemCupomRow> itensVendidosCopia = List.copyOf(itensCupom);
-
-            var vendaSalva = vendaService.finalizarVenda(
+            vendaSalva = vendaService.finalizarVenda(
                     itensVendidosCopia,
                     recebido,
                     comboFormaPagamento.getValue(),
                     cpfClienteAtual
             );
-
-            String textoCupom = cupomNaoFiscalService.gerarTextoCupom(vendaSalva, itensVendidosCopia, authService.getUsuarioLogado().getNome());
-
-            limparVenda();
-            lblMensagemErro.setStyle("-fx-text-fill: #4ade80; -fx-font-weight: bold;");
-            lblMensagemErro.setText("Venda #" + vendaSalva.getId() + " concluída! Troco: " + moedaFormat.format(vendaSalva.getTroco()));
-
-        exibirModalComprovante(vendaSalva, textoCupom);
-
         } catch (RuntimeException erro) {
-            erro.printStackTrace();
-            Throwable causa = erro;
-            while (causa.getCause() != null) {
-                causa = causa.getCause();
-            }
-            String detalhe = causa.getMessage() == null ? erro.toString() : causa.getMessage();
-            lblMensagemErro.setStyle("-fx-text-fill: #f87171; -fx-font-weight: bold;");
-            lblMensagemErro.setText("Falha ao gravar venda: " + detalhe);
-            mostrarErro("Não foi possível finalizar a venda: " + detalhe);
+            mostrarErroInline("Não foi possível gravar a venda.");
+            mostrarErro("Venda não registrada: " + erro.getMessage());
             txtCodigoBarras.requestFocus();
+            return;
+        }
+
+        // A venda já está confirmada no banco. Uma falha no comprovante não autoriza
+        // uma segunda tentativa de gravação.
+        limparVenda();
+        lblMensagemErro.setStyle("-fx-text-fill: #4ade80; -fx-font-weight: bold;");
+        lblMensagemErro.setText("Venda #" + vendaSalva.getId() + " concluída! Troco: "
+                + moedaFormat.format(vendaSalva.getTroco()));
+        try {
+            String textoCupom = cupomNaoFiscalService.gerarTextoCupom(vendaSalva,
+                    itensVendidosCopia, authService.getUsuarioLogado().getNome());
+            exibirModalComprovante(vendaSalva, textoCupom);
+        } catch (RuntimeException erro) {
+            mostrarErro("Venda #" + vendaSalva.getId()
+                    + " já registrada. O comprovante não pôde ser exibido; utilize F12 para reimprimir.");
         }
     }
 

@@ -135,7 +135,7 @@ public class CupomNaoFiscalService {
 
     private String codigoCurto(String codigo) {
         String digitos = codigo == null ? "" : codigo.replaceAll("\\D", "");
-        return digitos.length() <= 6 ? String.format(Locale.ROOT, "%06s", digitos).replace(' ', '0')
+        return digitos.length() <= 6 ? String.format(Locale.ROOT, "%6s", digitos).replace(' ', '0')
                 : digitos.substring(digitos.length() - 6);
     }
 
