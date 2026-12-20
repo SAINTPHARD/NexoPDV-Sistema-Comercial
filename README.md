@@ -38,10 +38,26 @@ Frente de caixa ágil com leitura de código de barras, multiplicação (`3*codi
 ![Tela Principal do PDV](Docs/Capturar_1.PNG)
 
 ### Tela de Venda em Andamento
-![Tela do Sistema 2](Docs/Capturar_2.PNG)
+Registro de itens no cupom com cálculo automático do subtotal e identificação do produto.
 
-### Comprovante de Venda / Fechamento
-![Tela do Sistema 3](Docs/Capturar_3.PNG)
+![Tela de Venda em Andamento](Docs/Capturar_2.PNG)
+
+### Comprovante de Venda
+Pré-visualização do cupom não fiscal logo após a conclusão da venda.
+
+![Comprovante de Venda](Docs/Capturar_3.PNG)
+
+### Venda em Andamento (Visão Alternativa)
+![Venda em Andamento #2](Docs/Venda%20em%20Andamento%20%232.PNG)
+
+### Fechamento de Caixa (`F10`)
+Estado de caixa fechado e resumo completo do turno com fundo inicial, vendas concluídas, suprimentos, sangrias e saldo final, com opções para salvar em TXT ou imprimir.
+
+![Fechamento da Caixa](Docs/Fechamento%20Da%20Caixa.PNG)
+
+![Resumo do Fechamento de Caixa](Docs/Fechamento%20de%20Caixa%23%20.png)
 
 ### Exemplo de Cupom Não Fiscal
+![Exemplo de Cupom Não Fiscal](Docs/Exemplo%20de%20Cupom%20Não%20Fiscal.png)
+
 - [Visualizar exemplo de cupom em PDF](Docs/Cupom_fiscal.pdf)
