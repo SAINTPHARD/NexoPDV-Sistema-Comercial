@@ -29,3 +29,19 @@ Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Bo
 2. Defina a variável de ambiente `DB_PASSWORD` com a senha do seu usuário `postgres`:
    ```powershell
    $env:DB_PASSWORD="SUA_SENHA"
+   
+## Demonstração Visual
+
+### Tela Principal do PDV
+Frente de caixa ágil com leitura de código de barras, multiplicação (`3*codigo`), resumo do último item e atalhos de teclado.
+
+![Tela Principal do PDV](Docs/Capturar_1.PNG)
+
+### Tela do Sistema 2
+![Tela do Sistema 2](Docs/Capturar_2.PNG)
+
+### Tela do Sistema 3
+![Tela do Sistema 3](Docs/Capturar_3.PNG)
+
+### Exemplo de Cupom Não Fiscal
+- [Visualizar exemplo de cupom em PDF](Docs/Cupom_fiscal.pdf)
