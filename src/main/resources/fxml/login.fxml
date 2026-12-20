@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane style="-fx-background-color: #0f172a;" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="br.com.nexo.system.ui.LoginController">
+    <center>
+        <VBox alignment="CENTER" maxWidth="390" spacing="15" style="-fx-background-color: #1e293b; -fx-background-radius: 16;">
+            <padding><Insets bottom="34" left="38" right="38" top="34" /></padding>
+            <Label text="NEXO PDV" style="-fx-text-fill: #f8fafc; -fx-font-size: 30px; -fx-font-weight: bold;" />
+            <Label text="Acesso ao Terminal de Caixa" style="-fx-text-fill: #cbd5e1; -fx-font-size: 15px;" />
+            <VBox spacing="7">
+                <Label text="Usuário" style="-fx-text-fill: #f8fafc; -fx-font-weight: bold;" />
+                <TextField fx:id="txtLogin" onAction="#focarSenha" promptText="Digite seu usuário" style="-fx-background-color: #0f172a; -fx-text-fill: #f8fafc; -fx-prompt-text-fill: #94a3b8; -fx-background-radius: 7; -fx-padding: 11;" />
+            </VBox>
+            <VBox spacing="7">
+                <Label text="Senha" style="-fx-text-fill: #f8fafc; -fx-font-weight: bold;" />
+                <PasswordField fx:id="txtSenha" onAction="#entrar" promptText="Digite sua senha" style="-fx-background-color: #0f172a; -fx-text-fill: #f8fafc; -fx-prompt-text-fill: #94a3b8; -fx-background-radius: 7; -fx-padding: 11;" />
+            </VBox>
+            <Label fx:id="lblErro" minHeight="20" style="-fx-text-fill: #f87171; -fx-font-weight: bold;" wrapText="true" />
+            <Button defaultButton="true" maxWidth="Infinity" onAction="#entrar" text="Entrar (Enter)" style="-fx-background-color: #0284c7; -fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 15px; -fx-background-radius: 7; -fx-padding: 12; -fx-cursor: hand;" />
+        </VBox>
+    </center>
+    <padding><Insets bottom="20" left="20" right="20" top="20" /></padding>
+</BorderPane>

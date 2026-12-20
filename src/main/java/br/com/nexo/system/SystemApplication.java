@@ -2,9 +2,9 @@ package br.com.nexo.system;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -13,11 +13,13 @@ import org.springframework.context.ConfigurableApplicationContext;
 /**
  * Ponto de entrada híbrido da aplicação Nexo (Spring Boot + JavaFX).
  */
-@SpringBootApplication
+@SpringBootApplication // Configura component scan, auto-configuração e contexto Spring.
 public class SystemApplication extends Application {
 
+	// Contexto usado para injetar repositórios e serviços nos controladores JavaFX.
 	private ConfigurableApplicationContext springContext;
 
+	// Inicia JavaFX; init() sobe Spring e start() monta a janela do PDV.
 	public static void main(String[] args) {
 		// Dispara o ciclo de vida do JavaFX (chama init() -> start())
 		launch(args);
@@ -33,13 +35,13 @@ public class SystemApplication extends Application {
 	}
 
 	@Override
-	public void start(Stage primaryStage) {
-		// Tela inicial de validação da integração Spring + JavaFX
-		Label statusLabel = new Label("Nexo PDV — Spring Boot + JavaFX rodando!");
-		StackPane root = new StackPane(statusLabel);
-
-		primaryStage.setTitle("Nexo System - Frente de Caixa");
-		primaryStage.setScene(new Scene(root, 800, 600));
+	public void start(Stage primaryStage) throws Exception {
+		FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
+		loader.setControllerFactory(springContext::getBean);
+		Parent root = loader.load();
+		primaryStage.setTitle("Nexo PDV - Acesso");
+		primaryStage.setScene(new Scene(root));
+		primaryStage.centerOnScreen();
 		primaryStage.show();
 	}
 

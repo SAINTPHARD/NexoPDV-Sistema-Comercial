@@ -24,7 +24,12 @@ target/
 .DS_Store
 Thumbs.db
 application-local.properties
+*.local.properties
 .env
+cupons/
+backups/
+relatorios/
+dist/
 
 ### NetBeans ###
 /nbproject/private/

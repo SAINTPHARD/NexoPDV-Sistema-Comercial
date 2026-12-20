@@ -1,0 +1,29 @@
+package br.com.nexo.system.repository;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import br.com.nexo.system.domain.Produto;
+
+/** Consultas CRUD e busca de produtos disponíveis para o PDV. */
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
+    // Pesquisa ativos e inativos por descrição ou código.
+    List<Produto> findTop100ByDescricaoContainingIgnoreCaseOrCodigoBarrasContainingOrderByDescricaoAsc(String descricao, String codigoBarras);
+
+    // Confere se outro registro já usa o código informado.
+    boolean existsByCodigoBarrasAndIdNot(String codigoBarras, Long id);
+
+    // Confere duplicidade ao cadastrar um produto novo.
+    boolean existsByCodigoBarras(String codigoBarras);
+
+    // Spring Data filtra por descrição ou código sem diferenciar maiúsculas.
+    List<Produto> findTop50ByAtivoTrueAndDescricaoContainingIgnoreCaseOrAtivoTrueAndCodigoBarrasContainingOrderByDescricaoAsc(String descricao, String codigoBarras);
+
+    // Spring Data lista os primeiros produtos ativos em ordem alfabética.
+    List<Produto> findTop50ByAtivoTrueOrderByDescricaoAsc();
+
+    // Spring Data localiza um produto ativo pelo código exato.
+    Optional<Produto> findByCodigoBarrasAndAtivoTrue(String codigoBarras);
+}
