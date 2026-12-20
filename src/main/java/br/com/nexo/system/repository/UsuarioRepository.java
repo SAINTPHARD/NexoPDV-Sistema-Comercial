@@ -9,5 +9,6 @@ import br.com.nexo.system.domain.Usuario;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByLoginIgnoreCaseAndAtivoTrue(String login);
+    Optional<Usuario> findByLoginIgnoreCase(String login);
     List<Usuario> findByPerfilAndAtivoTrue(String perfil);
 }

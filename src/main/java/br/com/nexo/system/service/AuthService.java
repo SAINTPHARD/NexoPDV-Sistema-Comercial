@@ -1,7 +1,5 @@
 package br.com.nexo.system.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -30,7 +28,7 @@ public class AuthService {
             return false;
         }
         Usuario usuario = usuarioRepository.findByLoginIgnoreCaseAndAtivoTrue(login.trim()).orElse(null);
-        if (usuario == null || !validarSenha(usuario, senha)) {
+        if (usuario == null || usuario.isRedefinicaoPendente() || !validarSenha(usuario, senha)) {
             usuarioLogado = null;
             return false;
         }
@@ -42,6 +40,14 @@ public class AuthService {
     public Usuario getUsuarioLogado() { return usuarioLogado; }
     public boolean isAdmin() { return usuarioLogado != null && PERFIL_ADMIN.equals(usuarioLogado.getPerfil()); }
 
+    public Usuario exigirUsuarioLogado() {
+        Usuario atual = usuarioLogado;
+        if (atual == null) throw new IllegalStateException("Faça login antes de operar o PDV.");
+        return usuarioRepository.findById(atual.getId())
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()) && !u.isRedefinicaoPendente())
+                .orElseThrow(() -> new IllegalStateException("Sessão inválida. Faça login novamente."));
+    }
+
     /** Confirma a senha de qualquer administrador ativo. */
     public boolean autorizarSupervisor(String senhaAdmin) {
         if (senhaAdmin == null || senhaAdmin.isBlank()) {
@@ -49,7 +55,7 @@ public class AuthService {
         }
         List<Usuario> administradores = usuarioRepository.findByPerfilAndAtivoTrue(PERFIL_ADMIN);
         for (Usuario administrador : administradores) {
-            if (validarSenha(administrador, senhaAdmin)) {
+            if (!administrador.isRedefinicaoPendente() && validarSenha(administrador, senhaAdmin)) {
                 return true;
             }
         }
@@ -66,13 +72,7 @@ public class AuthService {
             return passwordEncoder.matches(senhaDigitada, senhaArmazenada);
         }
 
-        boolean senhaLegadaValida = MessageDigest.isEqual(
-                senhaArmazenada.getBytes(StandardCharsets.UTF_8),
-                senhaDigitada.getBytes(StandardCharsets.UTF_8));
-        if (senhaLegadaValida) {
-            usuario.definirSenha(senhaDigitada, passwordEncoder);
-            usuarioRepository.save(usuario);
-        }
-        return senhaLegadaValida;
+        // Senhas legadas não são aceitas. V7 exige redefinição antes de autenticar.
+        return false;
     }
 }
