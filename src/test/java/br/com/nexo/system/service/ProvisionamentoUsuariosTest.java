@@ -49,4 +49,34 @@ class ProvisionamentoUsuariosTest {
         assertTrue(admin.isRedefinicaoPendente());
         assertFalse(admin.getSenha().startsWith("$2"));
     }
+
+    @Test
+    void assistenteRejeitaSenhasCurtasOuIguaisEConservaContasAtivas() {
+        var repo = mock(UsuarioRepository.class);
+        var encoder = new BCryptPasswordEncoder(4);
+        var admin = new Usuario();
+        admin.setLogin("admin");
+        admin.exigirRedefinicao();
+        var operador = new Usuario();
+        operador.setLogin("caixa");
+        operador.exigirRedefinicao();
+        when(repo.findByLoginIgnoreCase("admin")).thenReturn(Optional.of(admin));
+        when(repo.findByLoginIgnoreCase("caixa")).thenReturn(Optional.of(operador));
+        var servico = new ProvisionamentoUsuarios(repo, encoder, "", "");
+
+        assertThrows(IllegalArgumentException.class, () -> servico.configurarPeloAssistente("1234", "1234"));
+        assertThrows(IllegalArgumentException.class, () -> servico.configurarPeloAssistente("senha-forte-igual", "senha-forte-igual"));
+        assertTrue(admin.isRedefinicaoPendente());
+        assertTrue(operador.isRedefinicaoPendente());
+        servico.configurarPeloAssistente("senha-admin-exclusiva", "senha-caixa-exclusiva");
+        assertTrue(encoder.matches("senha-admin-exclusiva", admin.getSenha()));
+        assertTrue(encoder.matches("senha-caixa-exclusiva", operador.getSenha()));
+        String hashAdmin = admin.getSenha();
+        operador.exigirRedefinicao();
+        assertThrows(IllegalArgumentException.class,
+                () -> servico.configurarPeloAssistente("", "senha-admin-exclusiva"));
+        servico.configurarPeloAssistente("", "nova-senha-do-caixa");
+        assertEquals(hashAdmin, admin.getSenha());
+        assertTrue(encoder.matches("nova-senha-do-caixa", operador.getSenha()));
+    }
 }

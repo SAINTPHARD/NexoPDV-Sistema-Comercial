@@ -59,6 +59,7 @@ jpackage --type app-image ^
   --input target\dist-input ^
   --main-jar system-0.0.1-SNAPSHOT.jar ^
   --main-class org.springframework.boot.loader.launch.JarLauncher ^
+  --java-options "--enable-native-access=ALL-UNNAMED" ^
   --java-options "-Dprism.lcdtext=true" ^
   --java-options "-Dprism.subpixeltext=true" ^
   --dest dist

@@ -22,7 +22,7 @@ Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Bo
 - **Histórico e reimpressão (`F12`):** consulta das últimas 50 vendas, reemissão de comprovante não fiscal e exportação em TXT.
 - **Relatórios gerenciais (`F11`):** faturamento por período e forma de pagamento, ticket médio e ranking de produtos.
 - **Rastreabilidade:** identificação do operador nos novos registros e preservação dos dados dos produtos nos comprovantes.
-- **Backup SQL:** exportação por `pg_dump`, com retenção dos 15 backups mais recentes gerados pelo sistema.
+- **Backup SQL:** exportação por `pg_dump`, com confirmação do caminho e retenção dos 15 backups mais recentes por pasta de destino.
 - **Migrations versionadas:** banco gerenciado com Flyway (`V1` a `V8`), com testes de base limpa e atualização `V6` → `V8`.
 
 ## Tecnologias
@@ -62,7 +62,7 @@ NexoPDV-Sistema-Comercial/
 └── README.md                   # Documentação
 ```
 
-As pastas `cupons/`, `backups/`, `dist/`, `target/` e `relatorios/` são geradas localmente e não são versionadas.
+As pastas `cupons/`, `backups/`, `dist/`, `target/` e `relatorios/` são geradas localmente e não são versionadas. No modo de configuração gráfica, os backups ficam no diretório de dados do usuário descrito abaixo.
 
 ### Arquitetura
 
@@ -121,7 +121,34 @@ cd NexoPDV-Sistema-Comercial
 2. Selecione **Download ZIP**.
 3. Extraia o conteúdo em uma pasta e abra o terminal na raiz do projeto extraído.
 
-### 2. Configurar o Banco de Dados
+### Configuração gráfica (executável Windows)
+
+Ao iniciar o executável pelo atalho pela primeira vez, o assistente permite informar servidor,
+porta, banco já criado, usuário PostgreSQL e senha. Use **Testar conexão** (não altera tabelas)
+e depois **Salvar e conectar** para iniciar o Spring Boot e aplicar as migrations Flyway.
+Caso as contas iniciais estejam pendentes, a interface solicitará senhas distintas para
+`admin` e `caixa` (12 caracteres no mínimo, 72 bytes UTF-8 no máximo). As contas ativas
+não são redefinidas.
+
+- A configuração fica em `%LOCALAPPDATA%\NexoPDVData\configuracao.properties`, fora da pasta de instalação.
+- A opção **Lembrar senha neste usuário do Windows** usa DPAPI (escopo do usuário, não da máquina).
+  Sem marcar a opção, somente os dados não secretos são salvos e o aplicativo pede novamente
+  a senha PostgreSQL na próxima execução. Em Linux/macOS, a senha não é guardada.
+- As senhas do PDV não são salvas nesse arquivo; permanecem como hashes BCrypt no banco.
+- Se a senha do banco mudar, o aplicativo volta ao assistente. Na tela de login,
+  **Configurar conexão** permite trocar os dados do terminal.
+- Para servidores remotos, o assistente exige TLS com verificação do nome do servidor.
+  Configure a CA confiável para JDBC e para `pg_dump`; use um usuário PostgreSQL com privilégios
+  adequados, não o superusuário, em produção.
+- Os backups pelo assistente são salvos em `%LOCALAPPDATA%\NexoPDVData\backups\<banco>-<identificador>`,
+  isolados por endereço/banco. A confirmação exibe nome e caminho copiável e oferece **Abrir pasta**.
+  Backups anteriores não são movidos nem apagados; mantenha cópias externas.
+- A instalação não inclui o servidor PostgreSQL. Crie o banco antes de iniciar o assistente.
+  As variáveis de ambiente e argumentos explícitos descritos abaixo continuam disponíveis
+  para desenvolvimento/automação; eles dispensam o assistente. Para usar a interface apesar
+  de variáveis anteriores, execute o aplicativo com `--configurar-banco`.
+
+### 2. Configurar o Banco de Dados (modo terminal/desenvolvimento)
 
 1. Abra o **pgAdmin** ou o terminal `psql` do PostgreSQL 18 e crie um banco vazio, somente se ele ainda não existir:
 
@@ -265,6 +292,7 @@ Copy-Item ".\target\system-0.0.1-SNAPSHOT.jar" ".\target\dist-input\" -Force
   --input ".\target\dist-input" `
   --main-jar "system-0.0.1-SNAPSHOT.jar" `
   --main-class org.springframework.boot.loader.launch.JarLauncher `
+  --java-options "--enable-native-access=ALL-UNNAMED" `
   --dest ".\dist"
 ```
 

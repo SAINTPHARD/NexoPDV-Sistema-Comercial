@@ -23,6 +23,7 @@
             </VBox>
             <Label fx:id="lblErro" minHeight="20" style="-fx-text-fill: #f87171; -fx-font-weight: bold;" wrapText="true" />
             <Button defaultButton="true" maxWidth="Infinity" onAction="#entrar" text="Entrar (Enter)" style="-fx-background-color: #0284c7; -fx-text-fill: #f8fafc; -fx-font-weight: bold; -fx-font-size: 15px; -fx-background-radius: 7; -fx-padding: 12; -fx-cursor: hand;" />
+            <Button fx:id="btnConfigurarBanco" managed="false" visible="false" maxWidth="Infinity" onAction="#configurarBanco" text="Configurar conexão" style="-fx-background-color: #334155; -fx-text-fill: #f8fafc; -fx-background-radius: 7; -fx-padding: 9;" />
         </VBox>
     </center>
     <padding><Insets bottom="20" left="20" right="20" top="20" /></padding>
