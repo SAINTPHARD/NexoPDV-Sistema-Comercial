@@ -223,13 +223,7 @@ public class PdvController {
             progresso.setOnCloseRequest(null);
             progresso.getDialogPane().getButtonTypes().setAll(ButtonType.CLOSE);
             progresso.close();
-            Alert sucesso = new Alert(Alert.AlertType.INFORMATION);
-            sucesso.initOwner(owner);
-            sucesso.setTitle("Backup concluído");
-            sucesso.setHeaderText("Backup do banco salvo com sucesso");
-            sucesso.setContentText(tarefa.getValue().toString());
-            aplicarTemaEscuro(sucesso);
-            sucesso.showAndWait();
+            exibirBackupConcluido(tarefa.getValue());
         });
         tarefa.setOnFailed(evento -> {
             progresso.setOnCloseRequest(null);
@@ -241,6 +235,41 @@ public class PdvController {
         worker.setDaemon(true);
         worker.start();
         progresso.showAndWait();
+    }
+
+    /** Confirmação legível, sem herdar o CSS escuro dos alertas do caixa. */
+    private void exibirBackupConcluido(Path arquivo) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(rootPane.getScene().getWindow());
+        dialog.setTitle("Backup concluído");
+        dialog.setHeaderText("Backup SQL salvo com sucesso");
+        Label nome = new Label("Arquivo: " + arquivo.getFileName());
+        nome.setWrapText(true);
+        TextArea caminho = new TextArea(arquivo.toAbsolutePath().toString());
+        caminho.setEditable(false);
+        caminho.setWrapText(true);
+        caminho.setPrefRowCount(3);
+        caminho.setStyle("-fx-control-inner-background: white; -fx-text-fill: #111827;");
+        VBox conteudo = new VBox(10, nome, new Label("Caminho completo (selecione para copiar):"), caminho);
+        conteudo.setPrefWidth(520);
+        dialog.getDialogPane().setContent(conteudo);
+        ButtonType abrir = new ButtonType("Abrir pasta", ButtonBar.ButtonData.OTHER);
+        dialog.getDialogPane().getButtonTypes().setAll(abrir, ButtonType.CLOSE);
+        dialog.getDialogPane().lookupButton(abrir).addEventFilter(javafx.event.ActionEvent.ACTION, evento -> {
+            evento.consume();
+            try {
+                if (!java.awt.Desktop.isDesktopSupported()
+                        || !java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)) {
+                    throw new IOException("Explorador indisponível.");
+                }
+                java.awt.Desktop.getDesktop().open(arquivo.toAbsolutePath().getParent().toFile());
+            } catch (IOException | RuntimeException erro) {
+                Alert aviso = new Alert(Alert.AlertType.WARNING, "Não foi possível abrir a pasta automaticamente. Copie o caminho exibido.");
+                aviso.initOwner(rootPane.getScene().getWindow());
+                aviso.showAndWait();
+            }
+        });
+        dialog.showAndWait();
     }
 
     private void trocarOperador() {

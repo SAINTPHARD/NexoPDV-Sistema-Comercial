@@ -19,6 +19,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<javafx.version>25</javafx.version>
+		<jna.version>5.19.1</jna.version>
 	</properties>
 
 	<dependencies>
@@ -68,6 +69,18 @@
 			<artifactId>javafx-fxml</artifactId>
 			<version>${javafx.version}</version>
 		</dependency>
+
+        <!-- DPAPI: proteção de credenciais do banco no perfil Windows -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+            <version>${jna.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna-platform</artifactId>
+            <version>${jna.version}</version>
+        </dependency>
 
 		<!-- ==================== HARDWARE E PERIFÉRICOS PDV
 		==================== -->

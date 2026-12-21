@@ -50,3 +50,16 @@ jobs:
           name: surefire-results
           path: target/surefire-reports/
           if-no-files-found: warn
+
+  configuracao-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Configuração local, DPAPI e provisionamento
+        shell: pwsh
+        run: .\mvnw.cmd -B -ntp "-Dtest=ConfiguracaoLocalTest,ProvisionamentoUsuariosTest,BackupServiceTest,ModoConexaoTest" test

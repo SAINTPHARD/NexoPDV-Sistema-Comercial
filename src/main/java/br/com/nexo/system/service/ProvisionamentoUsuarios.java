@@ -41,6 +41,43 @@ public class ProvisionamentoUsuarios implements ApplicationRunner {
         configurar("caixa", iguais ? "" : senhaOperador, "NEXO_OPERATOR_INITIAL_PASSWORD");
     }
 
+    /** Após o Flyway e o runner, o assistente pode identificar somente contas iniciais pendentes. */
+    @Transactional(readOnly = true)
+    public List<String> listarPendentes() {
+        return List.of("admin", "caixa").stream()
+                .filter(repository::existsByLoginIgnoreCaseAndRedefinicaoPendenteTrue).toList();
+    }
+
+    /** Configura somente contas pendentes, sob bloqueio, sem redefinir credenciais válidas. */
+    @Transactional
+    public void configurarPeloAssistente(String admin, String operador) {
+        Usuario contaAdmin = repository.findByLoginIgnoreCase("admin").orElse(null);
+        Usuario contaOperador = repository.findByLoginIgnoreCase("caixa").orElse(null);
+        boolean pendenteAdmin = contaAdmin != null && contaAdmin.isRedefinicaoPendente();
+        boolean pendenteOperador = contaOperador != null && contaOperador.isRedefinicaoPendente();
+        if ((pendenteAdmin && !senhaForte(admin)) || (pendenteOperador && !senhaForte(operador))) {
+            throw new IllegalArgumentException("Use senhas de pelo menos 12 caracteres e no máximo 72 bytes.");
+        }
+        if ((pendenteAdmin && pendenteOperador && admin.equals(operador))
+                || (pendenteAdmin && !pendenteOperador && mesmaSenha(contaOperador, admin))
+                || (pendenteOperador && !pendenteAdmin && mesmaSenha(contaAdmin, operador))) {
+            throw new IllegalArgumentException("As contas precisam de senhas diferentes.");
+        }
+        if (pendenteAdmin) {
+            contaAdmin.concluirRedefinicao(admin, encoder);
+            repository.save(contaAdmin);
+        }
+        if (pendenteOperador) {
+            contaOperador.concluirRedefinicao(operador, encoder);
+            repository.save(contaOperador);
+        }
+    }
+
+    private boolean mesmaSenha(Usuario conta, String senha) {
+        return conta != null && conta.getSenha() != null && conta.getSenha().startsWith("$2")
+                && encoder.matches(senha, conta.getSenha());
+    }
+
     private void configurar(String login, String senhaInicial, String variavel) {
         repository.findByLoginIgnoreCase(login).ifPresent(usuario -> {
             // Também protege bases em que uma senha de demonstração já havia sido convertida para BCrypt.
@@ -65,7 +102,7 @@ public class ProvisionamentoUsuarios implements ApplicationRunner {
                 && List.of("1234", "admin").stream().anyMatch(s -> encoder.matches(s, hash));
     }
 
-    static boolean senhaForte(String senha) {
+    public static boolean senhaForte(String senha) {
         // BCrypt aceita no máximo 72 bytes; evita truncamento e credenciais de exemplo.
         return senha != null && !senha.isBlank() && senha.length() >= 12
                 && senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72

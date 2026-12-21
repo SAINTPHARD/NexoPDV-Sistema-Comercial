@@ -34,20 +34,23 @@ public class BackupService {
     private final String datasourceUrl;
     private final String datasourceUsername;
     private final String datasourcePassword;
+    private final String diretorioConfigurado;
 
     public BackupService(
             @Value("${spring.datasource.url}") String datasourceUrl,
             @Value("${spring.datasource.username}") String datasourceUsername,
-            @Value("${spring.datasource.password:}") String datasourcePassword) {
+            @Value("${spring.datasource.password:}") String datasourcePassword,
+            @Value("${nexo.backup.diretorio:backups}") String diretorioConfigurado) {
         this.datasourceUrl = datasourceUrl;
         this.datasourceUsername = datasourceUsername;
         this.datasourcePassword = datasourcePassword;
+        this.diretorioConfigurado = diretorioConfigurado;
     }
 
     /** Gera um dump SQL UTF-8 e conserva os quinze backups mais recentes. */
     public Path gerarBackupBanco() throws IOException {
         DadosConexao conexao = extrairDadosConexao();
-        Path diretorioBackups = Path.of("backups").toAbsolutePath().normalize();
+        Path diretorioBackups = Path.of(diretorioConfigurado).toAbsolutePath().normalize();
         Files.createDirectories(diretorioBackups);
 
         Path arquivo = diretorioBackups.resolve("nexo_db_"
@@ -69,6 +72,11 @@ public class BackupService {
             ProcessBuilder processBuilder = new ProcessBuilder(comando)
                     .redirectErrorStream(true).redirectOutput(log.toFile());
             processBuilder.environment().put("PGPASSWORD", datasourcePassword);
+            // O assistente exige TLS verificado para acesso remoto, inclusive no pg_dump.
+            String query = URI.create(datasourceUrl.substring("jdbc:".length())).getRawQuery();
+            if (query != null && java.util.Arrays.asList(query.split("&")).contains("sslmode=verify-full")) {
+                processBuilder.environment().put("PGSSLMODE", "verify-full");
+            }
             Process processo = processBuilder.start();
             int codigoSaida = aguardarProcesso(processo);
             if (codigoSaida != 0 || Files.size(temporario) == 0) {
@@ -103,7 +111,9 @@ public class BackupService {
             throw new IllegalArgumentException("A URL JDBC deve informar host e nome do banco.");
         }
         int porta = uri.getPort() == -1 ? PORTA_PADRAO : uri.getPort();
-        return new DadosConexao(uri.getHost(), porta, banco);
+        String host = uri.getHost();
+        if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
+        return new DadosConexao(host, porta, banco);
     }
 
     private Path localizarPgDump() throws IOException {
