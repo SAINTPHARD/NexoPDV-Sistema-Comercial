@@ -12,6 +12,29 @@ Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Bo
 
 > Projeto de portfólio e demonstração técnica. Emite comprovantes **não fiscais** e registra pagamentos manualmente; não emite NFC-e/NF-e, não integra TEF e não confirma transações PIX automaticamente.
 
+
+## Download do aplicativo — v1.0.0
+
+**Windows 64 bits — instalador com runtime Java incluída.** Não é necessário instalar o JDK nem o Maven para utilizar o aplicativo.
+
+| Arquivo | Download |
+|---|---|
+| Instalador Windows (101,83 MiB) | **[Baixar NexoPDV-1.0.0.exe](https://github.com/SAINTPHARD/NexoPDV-Sistema-Comercial/releases/download/v1.0.0/NexoPDV-1.0.0.exe)** |
+| Verificação de integridade (SHA-256) | [Baixar NexoPDV-1.0.0.exe.sha256](https://github.com/SAINTPHARD/NexoPDV-Sistema-Comercial/releases/download/v1.0.0/NexoPDV-1.0.0.exe.sha256) |
+| Notas da versão e código-fonte | [Release v1.0.0](https://github.com/SAINTPHARD/NexoPDV-Sistema-Comercial/releases/tag/v1.0.0) |
+| Novas versões | [Todas as releases](https://github.com/SAINTPHARD/NexoPDV-Sistema-Comercial/releases) |
+
+### Instalação rápida
+
+1. Instale e configure o PostgreSQL 18 e crie um banco dedicado. Para o recurso de backup, tenha o cliente `pg_dump` compatível.
+2. Baixe o instalador e o arquivo SHA-256. No PowerShell, na pasta de download, compare o resultado do comando `Get-FileHash .\NexoPDV-1.0.0.exe -Algorithm SHA256` com o checksum fornecido.
+3. Se houver uma versão preliminar 1.0.0 instalada, desinstale-a pelo Windows, preservando os bancos, os backups e a pasta `%LOCALAPPDATA%\NexoPDVData`.
+4. Instale o Nexo PDV e configure a conexão e as credenciais iniciais pelo assistente gráfico.
+
+> **Status da v1.0.0:** 22 testes locais aprovados e instalação confirmada. O instalador não é assinado digitalmente; a inicialização pelo novo atalho e o CI remoto ainda não foram homologados. Valide em ambiente de teste antes do uso operacional.
+
+Os binários são disponibilizados como assets da release, e não no histórico do código-fonte. Para desenvolver ou compilar, consulte as instruções abaixo.
+
 ## Funcionalidades
 
 - **Frente de caixa ágil:** leitura por código de barras, multiplicação (`3*codigo`), subtotal e cancelamento de itens antes de concluir a venda.
@@ -90,7 +113,7 @@ A aplicação executa localmente, sem servidor HTTP exposto. As vendas e as atua
 
 ## Como Baixar e Executar
 
-### Pré-requisitos
+### Pré-requisitos para desenvolvimento e compilação
 
 - **JDK 25** instalado; inclua o `jpackage` para empacotar a aplicação no Windows.
 - **Maven Wrapper** (`mvnw` / `mvnw.cmd`) e conexão de rede para a primeira resolução das dependências; não é necessário instalar o Maven globalmente.
