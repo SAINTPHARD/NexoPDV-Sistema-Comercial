@@ -31,7 +31,7 @@ Sistema de Ponto de Venda (PDV) desktop desenvolvido em **Java 25**, **Spring Bo
 3. Se houver uma versão preliminar 1.0.0 instalada, desinstale-a pelo Windows, preservando os bancos, os backups e a pasta `%LOCALAPPDATA%\NexoPDVData`.
 4. Instale o Nexo PDV e configure a conexão e as credenciais iniciais pelo assistente gráfico.
 
-> **Status da v1.0.0:** 22 testes locais aprovados e instalação confirmada. Em 21/12/2026, o autor confirmou que o aplicativo abre pelo atalho. A validação completa dos fluxos da versão instalada e o CI remoto ainda estão pendentes. O instalador não é assinado digitalmente; valide as funcionalidades em ambiente de teste antes do uso operacional.
+> **Status da v1.0.0:** 22 testes automatizados aprovados localmente. Em 21/12/2026, o autor confirmou na versão instalada a abertura pelo atalho, uma venda em dinheiro com troco, a baixa de estoque, a geração de backup e o fechamento do caixa. O backup foi restaurado em banco isolado e as consultas confirmaram a venda e o estoque. Outros cenários e o CI remoto ainda estão pendentes de validação. O instalador não é assinado digitalmente; valide as funcionalidades em ambiente de teste antes do uso operacional.
 
 Os binários são disponibilizados como assets da release, e não no histórico do código-fonte. Para desenvolver ou compilar, consulte as instruções abaixo.
 
