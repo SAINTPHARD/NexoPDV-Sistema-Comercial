@@ -114,6 +114,25 @@ limites de tentativas de login e uma política de segurança apropriada.
    confirme que as consultas continuam funcionando.
 6. Confirme que o modo desktop abre e executa a homologação original.
 
+## Validação realizada em 22/12/2026
+
+Ambiente de testes Linux isolado: Java 25, Spring Boot 4.2.0, PostgreSQL 18.3,
+Node 24, React 19.3.1 e Vite 8.4.5.
+
+- Maven: compilação e empacotamento do JAR concluídos.
+- Suíte Java completa: 34 testes registrados, 33 aprovados, 0 falhas e 1 ignorado
+  por ser exclusivo do Windows (DPAPI); upgrade Flyway V6–V8 habilitado.
+- Frontend: 4 testes aprovados, build de produção concluído e auditoria npm
+  sem vulnerabilidades reportadas naquele momento.
+- Teste HTTP real: JAR em modo web + PostgreSQL local novo + React compilado.
+  Confirmados HTML e JavaScript servidos, acesso anônimo bloqueado, CSRF,
+  login, identidade sem senha, catálogo com os produtos de teste das migrations,
+  busca por código exato e logout com sessão invalidada.
+
+Os testes usaram bancos descartáveis, não a base comercial. A inspeção visual
+em navegador Windows, a execução efetivamente desconectada da internet e o
+teste DPAPI no Windows permanecem como itens de homologação local.
+
 ## Próximo incremento
 
 Adaptar CaixaService e VendaService para receber a identidade autenticada
