@@ -11,7 +11,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 @EnabledIfEnvironmentVariable(named = "NEXO_RUN_UPGRADE_TEST", matches = "true")
 class FlywayUpgradeIntegrationTest {
     @Test
-    void atualizaV6ParaV9PreservandoVendasEUsuarioComSenhaForte() throws Exception {
+    void atualizaV6ParaV10PreservandoVendasEUsuarioComSenhaForte() throws Exception {
         String url = "jdbc:postgresql://localhost:5432/nexo_db_upgrade_test";
         String user = System.getenv().getOrDefault("DB_USERNAME_TEST", "postgres");
         String password = System.getenv().getOrDefault("DB_PASSWORD_TEST", "");
@@ -35,6 +35,10 @@ class FlywayUpgradeIntegrationTest {
                     var rs = st.executeQuery("INSERT INTO public.caixa (valor_inicial, status) VALUES (20.00, 'FECHADO') RETURNING id")) {
                 assertTrue(rs.next());
                 long caixaId = rs.getLong(1);
+                try (var movimento = conn.prepareStatement("INSERT INTO public.movimentacoes_caixa (caixa_id, tipo, valor) VALUES (?, 'SUPRIMENTO', 9.00)")) {
+                    movimento.setLong(1, caixaId);
+                    assertEquals(1, movimento.executeUpdate());
+                }
                 try (var venda = conn.prepareStatement("INSERT INTO public.vendas (caixa_id, valor_total, valor_pago, forma_pagamento, status) VALUES (?, 5.49, 5.49, 'DINHEIRO', 'CONCLUIDA') RETURNING id")) {
                     venda.setLong(1, caixaId);
                     try (var resultado = venda.executeQuery()) {
@@ -56,6 +60,14 @@ class FlywayUpgradeIntegrationTest {
                     assertNull(rs.getObject(3), "Venda legada não recebe chave web inventada.");
                     assertNull(rs.getObject(4));
                 }
+            }
+            try (var st = conn.createStatement();
+                    var rs = st.executeQuery("SELECT m.valor, m.chave_operacao, c.chave_fechamento, c.versao_fechamento FROM public.movimentacoes_caixa m JOIN public.caixa c ON c.id=m.caixa_id WHERE m.valor=9.00")) {
+                assertTrue(rs.next());
+                assertEquals(new java.math.BigDecimal("9.00"), rs.getBigDecimal(1));
+                assertNull(rs.getObject(2));
+                assertNull(rs.getObject(3));
+                assertNull(rs.getObject(4));
             }
             try (var st = conn.createStatement();
                     var rs = st.executeQuery("SELECT senha, ativo, redefinicao_pendente FROM public.usuarios WHERE login='admin'")) {

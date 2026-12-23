@@ -80,3 +80,67 @@
 .tentativa-pendente h2{color:#77501b;margin:0}
 .acoes-pendentes{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 @media(max-width:550px){.pagamento-form,.venda-confirmada,.tentativa-pendente{padding:18px}.resumo-pagamento{grid-template-columns:1fr}.formas-pagamento{grid-template-columns:1fr}.venda-confirmada-topo button{width:100%}.acoes-pendentes button{width:100%}}
+
+/* Gestão financeira do turno */
+.sidebar .nav-item{width:100%;display:block;text-align:left;background:transparent;color:#c3d4d9;border:0;padding:12px 10px;margin-top:8px;font-size:14px;font-weight:650}
+.sidebar .nav-item.nav-atual{background:#244753;color:#b2f1e8}
+.sidebar .nav-item:hover:not(:disabled){background:#244753}
+.turno-acoes,.gestao-acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.gestao-caixa{display:grid;gap:18px;margin-top:18px}
+.gestao-topo{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.gestao-topo p,.form-caixa p{color:var(--muted);font-size:14px;margin-top:5px}
+.caixa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.caixa-kpi{display:flex;flex-direction:column;gap:8px;padding:20px}
+.caixa-kpi span,.caixa-kpi small{color:var(--muted);font-size:13px}
+.caixa-kpi strong{color:#005951;font-size:clamp(21px,2vw,30px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gestao-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.linhas-valores{padding:0 24px 15px}
+.linha-valor{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:12px 0;border-bottom:1px solid #edf1f3;font-size:14px}
+.linha-valor span{color:#45616c}
+.linha-valor strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.destaque-valor{background:#e5f2ef;border:0;padding:15px;border-radius:8px;color:#005951}
+.destaque-valor strong{font-size:21px}
+.abas-caixa{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#eff4f4;padding:12px;border-bottom:1px solid var(--line)}
+.abas-caixa button{font-size:14px;background:transparent;border:0;color:#37535e}
+.abas-caixa .aba-ativa{background:white;color:#00665e;box-shadow:0 1px 4px #102c3920}
+.form-caixa{padding:22px;display:grid;gap:14px}
+.form-caixa input:not([type=radio]):not([type=checkbox]),.form-caixa textarea{width:100%;padding:12px;border:1px solid #a9bac1;border-radius:8px;background:white;color:#193440;font:inherit}
+.form-caixa textarea{resize:vertical}
+.form-caixa label,.form-caixa legend{font-size:13px;font-weight:650}
+.form-caixa fieldset{border:0;padding:0;min-width:0}
+.form-caixa .confirmar-externo{font-weight:400;font-size:14px}
+.form-caixa .formas-pagamento{margin-top:8px}
+.caixa-aviso{padding:0 22px 18px}
+.entrada-dinheiro{color:#00685f!important;font-weight:700}
+.saida-dinheiro{color:#a83b2c!important;font-weight:700}
+.tipo-caixa{display:inline-block;padding:6px 9px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap}
+.tipo-caixa.aporte{background:#e0f2ed;color:#00665e}
+.tipo-caixa.retirada{background:#fbece8;color:#963a2b}
+.extrato-caixa table{min-width:620px}
+.motivo-caixa{max-width:270px;white-space:pre-wrap;overflow-wrap:anywhere}
+.registro-caixa,.fechamento-confirmado{padding:18px 20px;background:#f3faf8;border:1px solid #9fcec5;border-radius:12px;color:#005951}
+.fechamento-confirmado .resumo-pagamento{margin:15px 0}
+@media(max-width:1150px){.caixa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.gestao-grid{grid-template-columns:1fr}.turno-acoes{justify-content:flex-start}}
+@media(max-width:550px){.caixa-kpi{padding:14px}.caixa-kpi strong{font-size:21px}.gestao-topo .gestao-acoes{width:100%;justify-content:stretch}.gestao-acoes button{flex:1}.linhas-valores{padding-left:16px;padding-right:16px}.form-caixa{padding:16px}.gestao-caixa{gap:14px}.caixa-kpis{gap:10px}.turno-acoes{width:100%}.turno-acoes button{flex:1}.form-caixa .formas-pagamento{grid-template-columns:1fr}}
+
+.gestao-grid.encerrado{grid-template-columns:minmax(0,1fr)}
+@media(min-width:1151px){
+  .gestao-grid.encerrado .caixa-balanco{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .gestao-grid.encerrado .caixa-balanco>:nth-child(1){grid-column:1;grid-row:1}
+  .gestao-grid.encerrado .caixa-balanco>:nth-child(2){grid-column:1;grid-row:2}
+  .gestao-grid.encerrado .caixa-balanco>:nth-child(3){grid-column:2;grid-row:1}
+  .gestao-grid.encerrado .caixa-balanco>:nth-child(4){grid-column:2;grid-row:2}
+}
+@media(max-width:550px){
+  .extrato-caixa table{display:block;min-width:0;width:100%}
+  .extrato-caixa thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .extrato-caixa tbody{display:block}
+  .extrato-caixa tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 12px;padding:15px 16px;border-top:1px solid var(--line);align-items:center}
+  .extrato-caixa td{padding:0;border:0;min-width:0}
+  .extrato-caixa td:nth-child(1){grid-column:1;grid-row:2;font-size:12px;color:var(--muted)}
+  .extrato-caixa td:nth-child(2){grid-column:1;grid-row:1}
+  .extrato-caixa td:nth-child(3){grid-column:1/-1;grid-row:3;max-width:none}
+  .extrato-caixa td:nth-child(4){grid-column:2;grid-row:2;text-align:right;font-size:12px;color:var(--muted)}
+  .extrato-caixa td:nth-child(4):before{content:"Operador "}
+  .extrato-caixa td:nth-child(5){grid-column:2;grid-row:1;font-size:16px}
+}

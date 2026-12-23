@@ -2,6 +2,7 @@ package br.com.nexo.system.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import jakarta.persistence.Column; // Mapeia colunas SQL.
 import jakarta.persistence.Entity; // Marca a entidade JPA.
@@ -34,6 +35,18 @@ public class Caixa { // Representa um turno operacional.
     private BigDecimal valorContado;
     @Column(name = "diferenca_caixa", precision = 12, scale = 2)
     private BigDecimal diferencaCaixa;
+
+    @Column(name = "chave_fechamento")
+    private UUID chaveFechamento;
+    @Column(name = "versao_fechamento", length = 64)
+    private String versaoFechamento;
+
+    public UUID getChaveFechamento() { return chaveFechamento; }
+    public String getVersaoFechamento() { return versaoFechamento; }
+    public void registrarFechamentoWeb(UUID chave, String versao) {
+        chaveFechamento = chave;
+        versaoFechamento = versao;
+    }
 
     public Caixa() { } // Fornece construtor exigido pelo JPA.
     public Long getId() { return id; } // Retorna o identificador.

@@ -2,6 +2,7 @@ package br.com.nexo.system.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import jakarta.persistence.Column; // Mapeia colunas SQL.
 import jakarta.persistence.Entity; // Marca a entidade JPA.
@@ -30,6 +31,11 @@ public class MovimentacaoCaixa { // Representa uma entrada ou saída do turno.
     private String observacao; // Guarda o motivo informado.
     @Column(name = "data_hora", nullable = false) // Mapeia o horário da operação.
     private LocalDateTime dataHora; // Guarda o horário da movimentação.
+    @Column(name = "chave_operacao")
+    private UUID chaveOperacao;
+    public UUID getChaveOperacao() { return chaveOperacao; }
+    public void setChaveOperacao(UUID chave) { chaveOperacao = chave; }
+
     public MovimentacaoCaixa() { } // Fornece construtor exigido pelo JPA.
     public Long getId() { return id; } // Retorna o identificador.
     public void setId(Long id) { this.id = id; } // Atualiza o identificador.

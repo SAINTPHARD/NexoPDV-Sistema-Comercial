@@ -1,4 +1,4 @@
-# Nexo PDV Web — finalização de vendas (0.3.0)
+# Nexo PDV Web — gestão do caixa (0.4.0)
 
 Esta branch inicia a migração web sem modificar a release desktop v1.0.0.
 O modo desktop continua sendo o padrão. O modo web utiliza o mesmo Spring Boot,
@@ -8,8 +8,9 @@ consulta produtos reais, sem dados simulados.
 **Escopo:** autenticação, identidade do operador, catálogo, abertura de caixa
 persistida no PostgreSQL, carrinho temporário na sessão HTTP, finalização
 transacional, registro manual de pagamentos em dinheiro, PIX, débito e crédito,
-troco calculado no servidor e baixa automática de estoque. Fechamento de caixa,
-sangria, suprimento, cancelamento de vendas registradas, histórico e impressão
+troco calculado no servidor, baixa automática de estoque, sangria, suprimento,
+extrato financeiro do turno e fechamento com conferência física e divergência.
+Cancelamento de vendas registradas, histórico de vendas, relatórios e impressão
 ainda não estão expostos nesta API. Não há processamento de pagamentos externos
 nem emissão fiscal.
 
@@ -28,6 +29,15 @@ carrinho à venda. Vendas desktop e legadas mantêm esses campos nulos. Repetir
 a mesma finalização, com os mesmos dados e operador, recupera o registro
 original, inclusive após fechar o turno. A versão do carrinho não autoriza
 alterações de preço pelo cliente.
+
+A versão 0.4.0 reutiliza o CaixaService nas movimentações e no fechamento,
+com o ID do operador autenticado, sem modificar a sessão global JavaFX.
+A migration V10 registra a chave de operação por turno e a chave/revisão de
+fechamento; os campos novos são nulos nos registros desktop e legados. Venda,
+movimentação e fechamento usam o mesmo bloqueio do turno no banco. A revisão
+da prévia é recalculada sob bloqueio; qualquer alteração nos totais ou
+movimentações invalida a conferência. O valor contado é persistido junto do
+saldo previsto, diferença e operador de fechamento.
 
 ## Arquitetura local
 
@@ -71,8 +81,9 @@ O modo web usa as variáveis de ambiente, não a configuração DPAPI do desktop
 A inicialização aplica as migrations existentes à base configurada. Confira
 o ambiente e faça backup antes de iniciar contra uma base que contenha dados.
 
-**Não utilize a base da release v1.0.0.** A V9 altera o schema e a versão
-desktop publicada não conhece essa migration. Use `nexo_db_web_test` ou
+**Não utilize a base da release v1.0.0.** V9 e V10 alteram o schema;
+o instalador publicado não conhece essas migrations. O código web 0.3.0 também
+não conhece V10. Não faça downgrade da base. Use `nexo_db_web_test` ou
 outra base descartável e, se necessário, o desktop compilado desta mesma branch.
 A release e sua tag não foram atualizadas.
 
@@ -158,9 +169,62 @@ na máquina de cartão, antes de registrar a venda.
 **Atenção:** a abertura e a venda são reais. Teste apenas em uma base descartável.
 O carrinho não reserva estoque; os preços e o estoque são revalidados na
 finalização. O rascunho não sobrevive à reinicialização do servidor, mas vendas
-confirmadas e suas chaves ficam no PostgreSQL. Ainda não há fechamento de caixa
-web: use o desktop compilado desta branch conectado à mesma base de homologação
-ou descarte a base de testes ao concluir.
+confirmadas e suas chaves ficam no PostgreSQL. O fechamento da versão 0.4.0
+é persistido na mesma tabela do desktop. Teste também as movimentações
+e a contagem exclusivamente na base descartável.
+
+## Gestão do caixa — versão 0.4.0
+
+1. Com o turno aberto, acesse **Gestão do caixa**. A tela mostra saldo físico
+   esperado, total de vendas de todas as formas, suprimentos, sangrias e extrato.
+2. Selecione Sangria (retirada) ou Suprimento (entrada), informe valor positivo
+   com até duas casas decimais e, opcionalmente, o motivo (até 500 caracteres).
+   Registre somente o dinheiro efetivamente movimentado. O servidor rejeita
+   sangria que exceda o saldo físico esperado. Data, turno e operador vêm do servidor.
+3. Para fechar, finalize ou descarte o carrinho da sessão e abra **Fechamento**.
+   O saldo previsto é fundo inicial + total das vendas em dinheiro (já líquido
+   do troco) + suprimentos − sangrias. PIX e cartões não entram no saldo físico.
+4. Conte a gaveta, informe o valor efetivamente contado (inclusive zero) e
+   confirme a conferência. A diferença é contado − previsto; falta é negativa,
+   sobra é positiva. A prévia é revalidada no servidor e, se uma nova venda
+   ou movimentação ocorrer, será necessário conferir novamente. O turno
+   fechado não aceita novas vendas nem movimentações.
+5. O extrato e o fechamento registrado podem ser consultados após a recarga.
+   Se o navegador perder a resposta, não repita a retirada, entrada ou contagem
+   física como se fosse uma nova operação: clique em **Repetir registro de caixa**.
+   A tentativa mantém a mesma chave e dados na mesma aba (sessionStorage).
+   Reentre com o mesmo operador se houver expiração de sessão. Se perder a
+   referência ao fechar a aba, confira o extrato/fechamento antes de novo registro.
+6. Volte à frente de caixa para iniciar outro turno. Carrinhos de outras sessões
+   não são reservas de estoque e ficam desatualizados após fechamento; a API
+   recusa finalização do turno antigo. Este piloto pressupõe um único caixa
+   físico. A confirmação de fechamento não é documento fiscal; ainda não
+   existe impressão web, controle de múltiplos caixas ou conciliação bancária.
+
+### Gestão de movimentações — captura de homologação 0.4.0
+
+![Turno 2 aberto com saldo R$ 65,98, quatro vendas, suprimento de R$ 20,00 e sangria de R$ 15,00](web/gestao-caixa-0.4.0.png)
+
+Tela real após registrar um suprimento de R$ 20,00 e uma sangria de R$ 15,00.
+As quatro vendas totalizam R$ 27,45, mas apenas R$ 10,98 em dinheiro integram
+o saldo previsto de R$ 65,98. O extrato contém os dois movimentos registrados.
+
+### Conferência física antes da confirmação
+
+![Turno 2 aberto, saldo esperado R$ 70,98, contado R$ 70,00, diferença estimada -R$ 0,98](web/conferencia-caixa-0.4.0.png)
+
+Após outro suprimento de R$ 5,00, a prévia anterior foi rejeitada e a tela
+atualizada. O saldo passou a R$ 70,98; com R$ 70,00 efetivamente contados
+na simulação, a falta estimada é R$ 0,98.
+
+### Fechamento registrado
+
+![Turno 2 fechado, quatro vendas, saldo previsto R$ 70,98, contado R$ 70,00 e diferença -R$ 0,98](web/fechamento-caixa-0.4.0.png)
+
+Confirmação persistida, recuperada após repetição da tentativa de fechamento.
+O extrato tem três movimentos, dois suprimentos totalizando R$ 25,00 e uma
+sangria de R$ 15,00. [Ver a mesma confirmação em viewport móvel de 390 px](web/fechamento-mobile-0.4.0.png).
+Dados de homologação, não vendas reais de uma loja.
 
 ## Execução local sem Vite
 
@@ -191,6 +255,10 @@ execute o mesmo JAR sem a opção --web.
 | GET | /api/v1/produtos?q=... | Autenticado | Lista de produtos ativos |
 | GET | /api/v1/caixa | Autenticado | Estado atual e dados do turno |
 | POST | /api/v1/caixa/abertura | Autenticado + CSRF | 201: turno aberto |
+| GET | /api/v1/caixa/resumo | ADMIN ou OPERADOR | Atual ou último turno fechado; 404 sem turno |
+| GET | /api/v1/caixa/{turno}/resumo | ADMIN ou OPERADOR | Resumo do turno solicitado |
+| POST | /api/v1/caixa/{turno}/movimentacoes | Autenticado + CSRF | 200: movimento registrado ou replay |
+| POST | /api/v1/caixa/{turno}/fechamento | Autenticado + CSRF | 200: turno fechado ou replay |
 | GET | /api/v1/carrinho | Autenticado | Rascunho, turno, versão, chaveFinalizacao, itens e total |
 | POST | /api/v1/carrinho/itens | Autenticado + CSRF | Rascunho atualizado |
 | DELETE | /api/v1/carrinho/itens/{numero}?versao=... | Autenticado + CSRF | Rascunho atualizado |
@@ -213,6 +281,28 @@ Abertura (identidade extraída da sessão; não há ID de operador no contrato):
 ```json
 {"valorInicial":"50,00"}
 ```
+
+Movimentação em dinheiro no turno indicado no caminho (UUID gerado pelo
+cliente para uma única tentativa):
+
+```json
+{"chave":"dcbe2065-66d0-495f-a07c-f74b0baf9dd0","tipo":"SANGRIA","valor":"15,00","observacao":"Retirada para cofre"}
+```
+
+A chave é única por turno. Repetir chave, operador, tipo, valor e observação
+retorna o mesmo movimento; uma alteração é rejeitada. Para fechar, use uma
+nova chave e a versão SHA-256 fornecida em GET /caixa/{turno}/resumo:
+
+```json
+{"chave":"a14b910a-86c6-4631-b126-af962ac78db5","versao":"<versão de 64 caracteres retornada pela API>","valorContado":"70,00"}
+```
+
+A API retorna os totais por forma, movimentos, saldo previsto, contagem,
+diferença, operadores e estado do turno. A versão é calculada no servidor;
+não é um segredo nem pode ser escolhida pelo cliente. O mesmo operador pode
+repetir o fechamento, com os mesmos dados, sem fechar um novo turno.
+Usuários ADMIN e OPERADOR autenticados consultam os turnos da única loja;
+não há isolamento por loja ou gaveta nesta versão.
 
 Inclusão por leitura ou seleção de produto (os IDs e versão devem ser os retornados
 por GET /caixa e GET /carrinho, e os valores abaixo são apenas ilustrativos):
@@ -269,9 +359,42 @@ altera as linhas já existentes. O limite temporário é de 500 linhas.
 8. Desconecte a internet com o servidor e PostgreSQL locais ligados; confirme
    abertura, carrinho e finalização em dinheiro. Pagamentos externos dependem
    da infraestrutura utilizada para recebê-los.
-9. Confirme que o modo desktop desta branch abre e executa a homologação original.
+9. Valide suprimento, sangria dentro do saldo e sangria excessiva; confira
+   as formas de pagamento, saldo esperado, extrato e operadores.
+10. Feche com contagem igual, inferior e superior ao saldo em turnos de teste.
+    Tente fechar com carrinho pendente e com prévia obsoleta; repita a chave
+    de movimentação/fechamento e confira ausência de duplicidade.
+11. Confirme que o modo desktop desta branch abre e executa a homologação original.
 
-## Validação da 0.3.0 — 23/12/2026
+## Validação da 0.4.0 — 23/12/2026
+
+Ambiente Linux descartável, Java 25, PostgreSQL 18.3 e Node 24:
+- Java: 63 testes registrados, 62 aprovados, 0 falhas, 0 erros, 1 ignorado
+  (DPAPI exclusivo do Windows). JAR empacotado. Base limpa e upgrade V6–V10
+  validados, preservando vendas e movimentações legadas.
+- Backend: vendas em dinheiro separadas das demais formas, contagem com falta
+  e sem divergência, sangria excessiva e valores inválidos rejeitados,
+  revisão obsoleta por movimento ou venda rejeitada, replay com chave e
+  operador verificados, fechamento bloqueado por rascunho da sessão.
+- Concorrência real no PostgreSQL: uma movimentação por chave, uma única
+  sangria quando duas disputam o saldo, fechamento versus venda ou
+  movimento, e duas confirmações concorrentes do mesmo fechamento.
+- React: 14 testes aprovados e build de produção concluído.
+- Chromium + HTTP + JAR + PostgreSQL: autenticação, CSRF, venda nas quatro
+  formas, troco R$ 9,02, suprimento e sangria, resposta perdida após commit
+  e replay após recarga (movimento e fechamento), prévia obsoleta, fechamento
+  com falta de R$ 0,98, consulta posterior e abertura de novo turno.
+- Consulta JDBC independente: 4 vendas (R$ 27,45), troco R$ 9,02; 3 movimentos
+  com 3 chaves distintas; fundo R$ 50,00, previsto R$ 70,98, contado R$ 70,00,
+  divergência -R$ 0,98 e chave de fechamento persistida. Estoque de leite 95.
+- Inspeção visual das quatro capturas, viewport desktop 1440 px e móvel
+  390 px, sem overflow horizontal da página. Extrato móvel com valores,
+  observações, data e operador legíveis. Sem GitHub Actions ou serviço pago.
+- Pendente: homologação Windows/DPAPI e desconexão física da internet;
+  teste com gaveta, leitor e maquininha reais; validação comercial/fiscal.
+  O modo web nesta fase pressupõe um caixa físico e não é emissão fiscal.
+
+## Histórico: validação da 0.3.0 — 23/12/2026
 
 Ambiente Linux isolado, Java 25, PostgreSQL 18.3 e Node 24:
 - Java: 53 testes registrados, 52 aprovados, 0 falhas, 0 erros, 1 ignorado
@@ -338,8 +461,7 @@ teste DPAPI no Windows permanecem como itens de homologação local.
 
 ## Próximo incremento
 
-Implementar movimentações de caixa (sangria e suprimento), fechamento de
-turno com conferência do dinheiro físico, histórico e cancelamento de vendas,
-relatórios, impressão de comprovante não fiscal, backup e empacotamento local.
+Implementar histórico e cancelamento de vendas, gestão de produtos,
+relatórios, impressão de comprovantes não fiscais, backup e empacotamento local.
 Manter as regras compartilhadas entre desktop e web e homologar o conjunto
 em Windows, primeiro com uma base descartável.

@@ -16,5 +16,9 @@ public interface CaixaRepository extends JpaRepository<Caixa, Long> { // Reúne 
     @Query("SELECT c FROM Caixa c WHERE c.status = 'ABERTO'")
     Optional<Caixa> bloquearCaixaAberto();
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Caixa c WHERE c.id = :id")
+    Optional<Caixa> bloquearPorId(@Param("id") Long id);
+
     Optional<Caixa> findFirstByStatusOrderByDataAberturaDesc(String status); // Localiza o turno mais recente pelo status.
 }

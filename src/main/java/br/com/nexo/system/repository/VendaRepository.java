@@ -41,6 +41,10 @@ public interface VendaRepository extends JpaRepository<Venda, Long> { // Reúne 
             + "WHERE v.caixaId = :caixaId AND v.status = 'CONCLUIDA' AND v.formaPagamento = 'DINHEIRO'")
     BigDecimal somarVendasEmDinheiroDoCaixa(@Param("caixaId") Long caixaId);
 
+    @Query("SELECT v.formaPagamento, COUNT(v), COALESCE(SUM(v.valorTotal), 0) "
+            + "FROM Venda v WHERE v.caixaId = :caixaId AND v.status = 'CONCLUIDA' GROUP BY v.formaPagamento ORDER BY v.formaPagamento")
+    List<Object[]> resumirPagamentosDoCaixa(@Param("caixaId") Long caixaId);
+
     @Query("SELECT COUNT(v) FROM Venda v WHERE v.caixaId = :caixaId AND v.status = 'CONCLUIDA'")
     int contarVendasDoCaixa(@Param("caixaId") Long caixaId);
 

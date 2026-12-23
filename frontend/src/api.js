@@ -37,6 +37,11 @@ export const api = {
   produtos: (q, signal) => request('/produtos?' + new URLSearchParams({ q }), { signal }),
   caixa: () => request('/caixa'),
   carrinho: () => request('/carrinho'),
+  resumoCaixa: turno => request(turno == null ? '/caixa/resumo' : '/caixa/' + encodeURIComponent(turno) + '/resumo'),
+  movimentarCaixa: ({ caixaId, chave, tipo, valor, observacao }) =>
+    alterar('POST', '/caixa/' + encodeURIComponent(caixaId) + '/movimentacoes', { chave, tipo, valor, observacao }, true),
+  fecharCaixa: ({ caixaId, chave, versao, valorContado }) =>
+    alterar('POST', '/caixa/' + encodeURIComponent(caixaId) + '/fechamento', { chave, versao, valorContado }, true),
   abrirCaixa: valorInicial => alterar('POST', '/caixa/abertura', { valorInicial }, true),
   adicionarItem: entrada => alterar('POST', '/carrinho/itens', entrada, true),
   removerItem: (numero, versao) => alterar('DELETE', '/carrinho/itens/' + encodeURIComponent(numero) + '?' + new URLSearchParams({ versao })),

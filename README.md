@@ -54,7 +54,7 @@ Esta seção descreve o desktop; para o módulo React/API desta branch, consulte
 - **Relatórios gerenciais (`F11`):** faturamento por período e forma de pagamento, quantidade de vendas concluídas, ticket médio, ranking dos 10 produtos por faturamento e exportação em TXT.
 - **Rastreabilidade:** identificação do operador nos novos registros e preservação dos dados dos produtos nos comprovantes.
 - **Backup SQL:** exportação por `pg_dump`, com confirmação do caminho e retenção dos 15 backups gerenciados mais recentes por pasta de destino. A restauração é realizada externamente com ferramentas do PostgreSQL.
-- **Migrations versionadas:** banco gerenciado com Flyway (`V1` a `V9` nesta branch), com testes de base limpa e atualização `V6` → `V9`. A release publicada utiliza o schema anterior.
+- **Migrations versionadas:** banco gerenciado com Flyway (`V1` a `V10` nesta branch), com testes de base limpa e atualização `V6` → `V10`. A release publicada utiliza o schema anterior.
 
 ## Tecnologias
 
@@ -86,7 +86,7 @@ NexoPDV-Sistema-Comercial/
 ├── src/
 │   ├── main/
 │   │   ├── java/               # Código-fonte Java
-│   │   └── resources/          # FXML, CSS, ícone PNG e migrations Flyway (V1–V9)
+│   │   └── resources/          # FXML, CSS, ícone PNG e migrations Flyway (V1–V10)
 │   └── test/                   # Testes unitários e de integração
 ├── target/                     # Artefatos compilados pelo Maven (gerada)
 ├── mvnw / mvnw.cmd              # Maven Wrapper
@@ -107,7 +107,7 @@ flowchart TD
     S["Serviços — venda, caixa, produtos, autenticação e relatórios"]
     R["Repositórios Spring Data JPA"]
     DB[("PostgreSQL 18")]
-    F["Flyway V1–V9"]
+    F["Flyway V1–V10"]
     UI --> D --> S --> R --> DB
     UI --> S
     F --> DB
@@ -272,7 +272,7 @@ Os testes de integração usam bancos descartáveis, separados do banco operacio
 |---|---|
 | `nexo_db_test` | Integração de vendas e autenticação |
 | `nexo_db_teste` | Validação das migrations em base limpa |
-| `nexo_db_upgrade_test` | Atualização de V6 para V9 nesta branch; deve estar vazio |
+| `nexo_db_upgrade_test` | Atualização de V6 para V10 nesta branch; deve estar vazio |
 
 **Nunca utilize dados reais nesses bancos:** os testes de venda limpam tabelas. Antes da primeira execução, crie os três bancos descartáveis no PostgreSQL local (porta padrão 5432), com as permissões necessárias para aplicar migrations e gravar dados. O banco `nexo_db_teste` deve estar limpo para validar a criação do schema; `nexo_db_upgrade_test` deve estar vazio antes de cada execução do teste de upgrade.
 
@@ -388,7 +388,7 @@ Outro exemplo de fechamento, referente a um turno diferente: fundo inicial de R$
 - O comprovante é não fiscal; o sistema não processa pagamentos online nem possui integração comprovada com balanças ou ESC/POS. A impressão usa o recurso disponível no sistema operacional.
 - CPF/CNPJ do consumidor é opcional. A interface verifica se o documento tem 11 ou 14 dígitos; não verifica dígitos de controle nem consulta bases cadastrais externas.
 - Registros legados podem não possuir identificação de operador ou dados históricos dos produtos; as migrations não inventam essas informações.
-- A versão publicada v1.0.0 é desktop. A versão web em desenvolvimento (0.3.0) inclui autenticação, catálogo, abertura de caixa, carrinho, finalização transacional, registro manual de pagamentos, troco e baixa de estoque. Fechamento de caixa, sangria, suprimento, histórico e impressão web ainda estão pendentes.
+- A versão publicada v1.0.0 é desktop. A versão web em desenvolvimento (0.4.0) inclui autenticação, catálogo, abertura, carrinho, venda transacional, pagamentos, troco, estoque, sangria, suprimento, extrato e fechamento de caixa com conferência física. Histórico e cancelamento de vendas, relatórios e impressão web ainda estão pendentes.
 - Antes do uso operacional, valide as migrations, instalação, impressão, concorrência, restauração de backup, proteção de dados e autenticação em ambiente controlado.
 
 ## Autor
@@ -409,14 +409,17 @@ Consulte o texto integral em [LICENSE](LICENSE). As dependências e os component
 
 ## Desenvolvimento da versão web
 
-O Nexo PDV Web 0.3.0 está em desenvolvimento na branch `feat/nexo-web`. A API REST e o terminal React reutilizam o PostgreSQL local, o `CaixaService` e o `VendaService`. O desktop continua sendo o modo padrão.
+O Nexo PDV Web 0.4.0 está em desenvolvimento na branch `feat/nexo-web`. A API REST e o terminal React reutilizam o PostgreSQL local, o `CaixaService` e o `VendaService`. O desktop continua sendo o modo padrão.
 
 A finalização grava a venda e seus itens, calcula o troco no servidor e baixa o estoque na mesma transação. Uma chave única persistida permite recuperar uma confirmação recebida com atraso sem duplicar a venda. Dinheiro, PIX, débito e crédito são registros manuais; não há integração automática com bancos ou adquirentes.
 
-**Importante:** esta branch aplica a migration V9. Utilize um banco separado (por exemplo, `nexo_db_web_test`); não conecte o instalador v1.0.0 a uma base migrada pela branch web. O instalador publicado e a tag v1.0.0 permanecem inalterados.
+A gestão do caixa utiliza o mesmo `CaixaService` do desktop para gravar sangrias e suprimentos, consultar o extrato, separar vendas por forma de pagamento e fechar o turno com contagem e divergência. O saldo físico considera apenas dinheiro; PIX e cartões ficam no total de vendas. A conferência é revalidada sob bloqueio antes de encerrar e chaves persistentes impedem duplicidade de movimentações e fechamento.
 
-![Pagamento em dinheiro na versão web: total de R$ 10,98, recebimento de R$ 20,00 e troco estimado de R$ 9,02](Docs/web/pagamento-dinheiro-0.3.0.png)
+**Importante:** esta branch aplica as migrations V9 e V10. Utilize um banco separado (por exemplo, `nexo_db_web_test`); não conecte o instalador v1.0.0 nem o código web 0.3.0 a uma base migrada pela versão 0.4.0. O instalador publicado e a tag v1.0.0 permanecem inalterados.
 
-Captura da homologação da versão web 0.3.0, antes de confirmar a venda. O estoque ainda mostra 100 unidades. Após o registro, foi atualizado para 98 unidades; veja a [confirmação real da venda](Docs/web/venda-confirmada-0.3.0.png).
+![Fechamento do turno 2: saldo previsto R$ 70,98, contado R$ 70,00 e diferença de -R$ 0,98](Docs/web/fechamento-caixa-0.4.0.png)
 
+Captura real da homologação 0.4.0: quatro vendas totalizando R$ 27,45, dois suprimentos (R$ 25,00) e uma sangria (R$ 15,00). O saldo físico previsto foi R$ 70,98 e o operador registrou R$ 70,00, com falta de R$ 0,98. Veja também a [gestão de movimentações](Docs/web/gestao-caixa-0.4.0.png), a [conferência antes do fechamento](Docs/web/conferencia-caixa-0.4.0.png) e a [versão móvel](Docs/web/fechamento-mobile-0.4.0.png).
+
+- [Captura histórica da tela de pagamento (0.3.0)](Docs/web/pagamento-dinheiro-0.3.0.png)
 - [Guia de configuração, endpoints e homologação da versão web](Docs/WEB.md)

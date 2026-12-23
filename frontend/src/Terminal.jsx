@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { moeda, quantidade, mensagemErro } from './format.js'
 import { PainelPagamento, ResumoVenda } from './PainelPagamento.jsx'
+import { PainelCaixa } from './PainelCaixa.jsx'
+import { lerOperacaoCaixa } from './caixa.js'
 import { lerTentativa, gravarTentativa, apagarTentativa, confirmacaoCorresponde } from './pagamento.js'
 
 export function Marca() {
@@ -29,6 +31,8 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   const [pagamentoAberto, setPagamentoAberto] = useState(false)
   const [tentativa, setTentativa] = useState(() => lerTentativa(usuario.id))
   const [vendaConfirmada, setVendaConfirmada] = useState(null)
+  const [pendenciaCaixa, setPendenciaCaixa] = useState(() => lerOperacaoCaixa(usuario.id))
+  const [gestao, setGestao] = useState(() => Boolean(lerOperacaoCaixa(usuario.id)))
   const emOperacao = useRef(false)
   const scanner = useRef(null)
   const focoScanner = useRef(false)
@@ -37,7 +41,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   const aberto = caixa?.status === 'ABERTO'
   const carrinhoDesatualizado = Boolean(carrinho?.itens.length && !carrinho?.turnoValido)
   const turnoOperavel = Boolean(aberto && !operacaoIndisponivel && carrinho?.turnoValido && caixa.id === carrinho.caixaAtualId)
-  const podeAdicionar = turnoOperavel && !tentativa && !vendaConfirmada && !pagamentoAberto
+  const podeAdicionar = turnoOperavel && !tentativa && !vendaConfirmada && !pagamentoAberto && !gestao && !pendenciaCaixa
   const bloqueado = trabalhando || ocupado
   const itens = carrinho?.itens || []
 
@@ -213,6 +217,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   }
 
   function sairTerminal() {
+    if (pendenciaCaixa && !window.confirm('Há uma operação de caixa pendente. A tentativa permanecerá nesta aba para o próximo login. Sair?')) return
     if (tentativa && !window.confirm('Há uma venda sem resposta confirmada. A tentativa permanecerá nesta aba para consulta no próximo login. Sair?')) return
     if (!tentativa && itens.length && !window.confirm('Sair e descartar o carrinho desta sessão? O caixa permanecerá aberto.')) return
     sair()
@@ -222,12 +227,13 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     <aside className="sidebar">
       <Marca/>
       <div className="sidebar-grupo"><span className="sobrelinha">Operação</span>
-        <div className="nav-atual" aria-current="page"><span aria-hidden="true">▦</span> Frente de caixa</div>
+        <button className={'nav-item ' + (!gestao ? 'nav-atual' : '')} aria-current={!gestao ? 'page' : undefined} disabled={bloqueado || !!pendenciaCaixa} onClick={() => setGestao(false)}>Frente de caixa</button>
+        <button className={'nav-item ' + (gestao ? 'nav-atual' : '')} aria-current={gestao ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada} onClick={() => setGestao(true)}>Gestão do caixa</button>
       </div>
-      <div className="sidebar-rodape"><span className="ponto"></span><span>Servidor local</span><small>Terminal web · 0.3.0</small></div>
+      <div className="sidebar-rodape"><span className="ponto"></span><span>Servidor local</span><small>Terminal web · 0.4.0</small></div>
     </aside>
     <main className="conteudo">
-      <header className="topo"><div><p className="sobrelinha">Nexo / Operação</p><h1>Frente de caixa</h1></div>
+      <header className="topo"><div><p className="sobrelinha">Nexo / Operação</p><h1>{gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
         <div className="usuario"><span className="avatar" aria-hidden="true">{usuario.nome?.trim().charAt(0).toUpperCase() || 'N'}</span><div><strong>{usuario.nome}</strong><small>{usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador'}</small></div>
           <button className="secundario" onClick={sairTerminal} disabled={bloqueado}>Sair</button>
         </div>
@@ -245,10 +251,11 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
         {aberto ? <div className="fundo-inicial"><small>Fundo inicial</small><strong>{moeda(caixa.valorInicial)}</strong></div>
           : caixa && <form className="form-abertura" onSubmit={abrir}>
             <label htmlFor="fundo">Fundo de troco (R$)</label>
-            <div><input id="fundo" value={fundo} onChange={e => setFundo(e.target.value)} inputMode="decimal" required maxLength={14} disabled={bloqueado || operacaoIndisponivel || Boolean(tentativa)}/>
-              <button className="principal" disabled={bloqueado || operacaoIndisponivel || Boolean(tentativa)}>Abrir caixa</button></div>
+            <div><input id="fundo" value={fundo} onChange={e => setFundo(e.target.value)} inputMode="decimal" required maxLength={14} disabled={bloqueado || operacaoIndisponivel || Boolean(tentativa) || gestao || Boolean(pendenciaCaixa)}/>
+              <button className="principal" disabled={bloqueado || operacaoIndisponivel || Boolean(tentativa) || gestao || Boolean(pendenciaCaixa)}>Abrir caixa</button></div>
           </form>}
-        <button className="secundario" onClick={() => executar(carregarOperacao)} disabled={bloqueado}>Atualizar</button>
+        <div className="turno-acoes"><button className="secundario" onClick={() => executar(carregarOperacao)} disabled={bloqueado}>Atualizar</button>
+          {!gestao && <button className="secundario" onClick={() => setGestao(true)} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada}>Gestão do caixa</button>}</div>
       </section>
       {vendaConfirmada && <ResumoVenda venda={vendaConfirmada} ocupado={bloqueado} fechar={() => { focoScanner.current = true; setVendaConfirmada(null); setErro('') }}/>}
       {tentativa && <section className="painel tentativa-pendente" role="status">
@@ -258,6 +265,11 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       </section>}
       {operacaoIndisponivel && <p className="aviso" role="status">O estado do caixa precisa ser confirmado. Clique em Atualizar antes de continuar.</p>}
       {carrinhoDesatualizado && <p className="aviso" role="alert">Este carrinho pertence ao turno #{carrinho.caixaId}, que não está mais aberto. Descarte o rascunho para iniciar outro.</p>}
+      {gestao && (!caixa || !carrinho) ? <p role="status">Consultando o turno…</p>
+        : gestao ? <PainelCaixa usuario={usuario} caixa={caixa} itens={itens} pendente={pendenciaCaixa}
+          setPendente={setPendenciaCaixa} ocupado={bloqueado} disponivel={!operacaoIndisponivel} executar={executar} atualizarTerminal={carregarOperacao}
+          voltar={() => { setGestao(false); setErro('') }} setErro={setErro}/>
+        : <>
       <form className="painel caixa-leitura" onSubmit={bipar}>
         <div><h2>Leitura de código de barras</h2><p>Digite ou escaneie o código e pressione Enter. Use 3*código para multiplicar.</p></div>
         <div className="campo-leitura"><label className="sr-only" htmlFor="entrada">Código de barras ou quantidade*código</label>
@@ -292,7 +304,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
           {pagamentoAberto && carrinho && <PainelPagamento key={carrinho.chaveFinalizacao + ':' + carrinho.versao}
             carrinho={carrinho} ocupado={bloqueado} disponivel={turnoOperavel} fechar={() => setPagamentoAberto(false)} finalizar={finalizar}/>}
         </section>
-      </div>
+      </div></>}
     </main>
   </div>
 }

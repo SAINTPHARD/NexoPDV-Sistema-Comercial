@@ -5,6 +5,7 @@ import br.com.nexo.system.domain.Produto;
 import br.com.nexo.system.dto.ItemCupomRow;
 import br.com.nexo.system.dto.FinalizacaoVenda;
 import br.com.nexo.system.dto.VendaConfirmada;
+import br.com.nexo.system.dto.ResumoTurnoDto;
 import br.com.nexo.system.repository.ProdutoRepository;
 import br.com.nexo.system.service.CaixaService;
 import br.com.nexo.system.service.RegrasItemVenda;
@@ -120,6 +121,15 @@ public class CarrinhoWeb {
         VendaConfirmada confirmada = vendas.finalizarVendaWeb(List.copyOf(linhas), dados, operadorId);
         descartar();
         return confirmada;
+    }
+
+    /** Mesmo mutex de sessão que a finalização: não feche com rascunho deste turno pendente. */
+    public synchronized ResumoTurnoDto fecharCaixa(Long operadorId, Long turno, UUID chave, String versao, BigDecimal contado) {
+        conferirUsuario(operadorId);
+        if (!linhas.isEmpty() && Objects.equals(caixaId, turno)) {
+            throw new IllegalStateException("Finalize ou descarte o carrinho deste turno antes de fechar o caixa.");
+        }
+        return caixas.fecharCaixaWeb(turno, chave, versao, contado, operadorId);
     }
 
     private void descartar() {

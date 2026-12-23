@@ -103,4 +103,14 @@ class CarrinhoWebTest {
         assertEquals(novo, carrinho.consultar(1L));
         verify(vendas, times(2)).finalizarVendaWeb(a.itens(), dados, 1L);
     }
+    @Test void fechamentoRecusaCarrinhoPendenteSemChamarServico() {
+        var a = carrinho.adicionar(1L, 10L, 0L, 1L, "1", null);
+        var chave = java.util.UUID.randomUUID();
+        assertThrows(IllegalStateException.class, () -> carrinho.fecharCaixa(1L, 10L, chave, "versao", BigDecimal.ZERO));
+        verify(caixas, never()).fecharCaixaWeb(any(), any(), any(), any(), any());
+        assertEquals(a, carrinho.consultar(1L));
+        carrinho.limpar(1L, a.versao());
+        carrinho.fecharCaixa(1L, 10L, chave, "versao", BigDecimal.ZERO);
+        verify(caixas).fecharCaixaWeb(10L, chave, "versao", BigDecimal.ZERO, 1L);
+    }
 }

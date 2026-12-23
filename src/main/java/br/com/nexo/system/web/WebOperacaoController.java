@@ -3,6 +3,8 @@ package br.com.nexo.system.web;
 import br.com.nexo.system.domain.Caixa;
 import br.com.nexo.system.domain.Usuario;
 import br.com.nexo.system.dto.FinalizacaoVenda;
+import br.com.nexo.system.dto.MovimentoCaixaDto;
+import br.com.nexo.system.dto.ResumoTurnoDto;
 import br.com.nexo.system.dto.VendaConfirmada;
 import br.com.nexo.system.service.CaixaService;
 import br.com.nexo.system.service.VendaService;
@@ -49,6 +51,37 @@ public class WebOperacaoController {
             throw new IllegalArgumentException("Informe um fundo inicial não negativo, com até duas casas decimais.");
         }
         return CaixaDto.de(caixas.abrirCaixa(new BigDecimal(valor.strip().replace(',', '.')), operador.getId()));
+    }
+
+    @GetMapping("/caixa/resumo")
+    public ResumoTurnoDto resumoAtual(Principal principal) {
+        Long operador = usuario(principal).getId();
+        Long turno = caixas.buscarCaixaAberto().map(Caixa::getId).or(caixas::ultimoTurnoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return caixas.consultarTurnoWeb(turno, operador);
+    }
+
+    @GetMapping("/caixa/{turno}/resumo")
+    public ResumoTurnoDto resumoTurno(Principal principal, @PathVariable Long turno) {
+        return caixas.consultarTurnoWeb(turno, usuario(principal).getId());
+    }
+
+    @PostMapping("/caixa/{turno}/movimentacoes")
+    public MovimentoCaixaDto movimentar(Principal principal, @PathVariable Long turno, @RequestBody MovimentoDto entrada) {
+        return caixas.registrarMovimentacaoWeb(turno, entrada.chave(), entrada.tipo(),
+                lerValorCaixa(entrada.valor()), entrada.observacao(), usuario(principal).getId());
+    }
+
+    @PostMapping("/caixa/{turno}/fechamento")
+    public ResumoTurnoDto fechar(Principal principal, @PathVariable Long turno, @RequestBody FechamentoDto entrada) {
+        return carrinho.fecharCaixa(usuario(principal).getId(), turno, entrada.chave(), entrada.versao(),
+                lerValorCaixa(entrada.valorContado()));
+    }
+
+    private static BigDecimal lerValorCaixa(String valor) {
+        if (valor == null || !valor.strip().matches("[0-9]{1,10}([.,][0-9]{1,2})?"))
+            throw new IllegalArgumentException("Informe um valor monetário não negativo com até duas casas decimais.");
+        return new BigDecimal(valor.strip().replace(',', '.'));
     }
 
     @GetMapping("/carrinho")
@@ -111,6 +144,8 @@ public class WebOperacaoController {
         return new ErroDto(erro.getMessage());
     }
 
+    public record MovimentoDto(UUID chave, String tipo, String valor, String observacao) {}
+    public record FechamentoDto(UUID chave, String versao, String valorContado) {}
     public record AberturaDto(String valorInicial) {}
     public record AdicaoDto(Long caixaId, Long versao, Long produtoId, String quantidade, String entrada) {}
     public record PagamentoDto(UUID chave, Long caixaId, Long versao, String formaPagamento,
