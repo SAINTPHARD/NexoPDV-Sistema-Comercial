@@ -3,13 +3,17 @@ package br.com.nexo.system.web;
 import br.com.nexo.system.domain.Caixa;
 import br.com.nexo.system.domain.Produto;
 import br.com.nexo.system.dto.ItemCupomRow;
+import br.com.nexo.system.dto.FinalizacaoVenda;
+import br.com.nexo.system.dto.VendaConfirmada;
 import br.com.nexo.system.repository.ProdutoRepository;
 import br.com.nexo.system.service.CaixaService;
 import br.com.nexo.system.service.RegrasItemVenda;
+import br.com.nexo.system.service.VendaService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.SessionScope;
@@ -22,15 +26,18 @@ public class CarrinhoWeb {
     private static final int MAX_ITENS = 500;
     private final CaixaService caixas;
     private final ProdutoRepository produtos;
+    private final VendaService vendas;
     private final List<ItemCupomRow> linhas = new ArrayList<>();
     private Long usuarioId;
     private Long caixaId;
+    private UUID chaveFinalizacao;
     private long versao;
     private int proximoNumero = 1;
 
-    public CarrinhoWeb(CaixaService caixas, ProdutoRepository produtos) {
+    public CarrinhoWeb(CaixaService caixas, ProdutoRepository produtos, VendaService vendas) {
         this.caixas = caixas;
         this.produtos = produtos;
+        this.vendas = vendas;
     }
 
     public synchronized CarrinhoDto consultar(Long operadorId) {
@@ -60,6 +67,7 @@ public class CarrinhoWeb {
             throw new IllegalArgumentException("Informe o produto e a quantidade, ou o código de barras.");
         }
         ItemCupomRow linha = RegrasItemVenda.criarLinha(proximoNumero, produto, qtd, linhas);
+        if (linhas.isEmpty()) chaveFinalizacao = UUID.randomUUID();
         linhas.add(linha);
         proximoNumero++;
         caixaId = atual;
@@ -75,7 +83,10 @@ public class CarrinhoWeb {
         if (!linhas.removeIf(linha -> linha.numero() == numero)) {
             throw new IllegalArgumentException("Item não encontrado no carrinho.");
         }
-        if (linhas.isEmpty()) caixaId = null;
+        if (linhas.isEmpty()) {
+            caixaId = null;
+            chaveFinalizacao = null;
+        }
         versao++;
         return resposta(atual);
     }
@@ -85,10 +96,37 @@ public class CarrinhoWeb {
         conferirUsuario(operadorId);
         conferirVersao(versaoEsperada);
         Long atual = caixaAtual();
+        descartar();
+        return resposta(atual);
+    }
+
+    /** Reenvio seguro: consulta a confirmação persistida antes de exigir um rascunho em memória. */
+    public synchronized VendaConfirmada finalizar(Long operadorId, FinalizacaoVenda dados) {
+        conferirUsuario(operadorId);
+        var repetida = vendas.repetirFinalizacao(dados, operadorId);
+        if (repetida.isPresent()) {
+            if (Objects.equals(chaveFinalizacao, dados.chave())) descartar();
+            return repetida.get();
+        }
+        conferirVersao(dados.versao());
+        if (linhas.isEmpty() || chaveFinalizacao == null || !chaveFinalizacao.equals(dados.chave())) {
+            throw new IllegalStateException("O carrinho mudou ou expirou. Consulte a confirmação antes de tentar outra venda.");
+        }
+        if (!Objects.equals(caixaId, dados.caixaId())) {
+            throw new IllegalStateException("O carrinho pertence a outro turno.");
+        }
+        // A validação efetiva do turno, do preço e do estoque é feita sob bloqueio no VendaService.
+        // Não limpe as linhas enquanto o commit não tiver sido confirmado pelo proxy transacional.
+        VendaConfirmada confirmada = vendas.finalizarVendaWeb(List.copyOf(linhas), dados, operadorId);
+        descartar();
+        return confirmada;
+    }
+
+    private void descartar() {
         linhas.clear();
         caixaId = null;
+        chaveFinalizacao = null;
         versao++;
-        return resposta(atual);
     }
 
     private void conferirUsuario(Long operadorId) {
@@ -98,6 +136,7 @@ public class CarrinhoWeb {
             usuarioId = operadorId;
             linhas.clear();
             caixaId = null;
+            chaveFinalizacao = null;
         }
     }
 
@@ -119,9 +158,9 @@ public class CarrinhoWeb {
 
     private CarrinhoDto resposta(Long atual) {
         return new CarrinhoDto(caixaId, atual, atual != null && (caixaId == null || Objects.equals(caixaId, atual)),
-                versao, List.copyOf(linhas), RegrasItemVenda.total(linhas));
+                versao, chaveFinalizacao, List.copyOf(linhas), RegrasItemVenda.total(linhas));
     }
 
     public record CarrinhoDto(Long caixaId, Long caixaAtualId, boolean turnoValido,
-                             long versao, List<ItemCupomRow> itens, BigDecimal total) {}
+                             long versao, UUID chaveFinalizacao, List<ItemCupomRow> itens, BigDecimal total) {}
 }

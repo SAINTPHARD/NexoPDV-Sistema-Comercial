@@ -80,7 +80,7 @@ class FlywayCleanMigrationIntegrationTest {
         String ultimaMigration = jdbcTemplate.queryForObject(
                 "SELECT version FROM public.flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertEquals("8", ultimaMigration);
+        assertEquals("9", ultimaMigration);
         assertTrue(jdbcTemplate.queryForObject("SELECT redefinicao_pendente FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
         assertFalse(jdbcTemplate.queryForObject("SELECT ativo FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
     }

@@ -40,5 +40,7 @@ export const api = {
   abrirCaixa: valorInicial => alterar('POST', '/caixa/abertura', { valorInicial }, true),
   adicionarItem: entrada => alterar('POST', '/carrinho/itens', entrada, true),
   removerItem: (numero, versao) => alterar('DELETE', '/carrinho/itens/' + encodeURIComponent(numero) + '?' + new URLSearchParams({ versao })),
-  limparCarrinho: versao => alterar('DELETE', '/carrinho?' + new URLSearchParams({ versao }))
+  limparCarrinho: versao => alterar('DELETE', '/carrinho?' + new URLSearchParams({ versao })),
+  finalizarVenda: dados => alterar('POST', '/vendas/finalizacao', dados, true),
+  consultarVenda: chave => request('/vendas/finalizacao/' + encodeURIComponent(chave))
 }

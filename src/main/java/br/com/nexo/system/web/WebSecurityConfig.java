@@ -37,8 +37,8 @@ public class WebSecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/api/v1/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/produtos", "/api/v1/caixa", "/api/v1/carrinho").hasAnyRole("ADMIN", "OPERADOR")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/caixa/abertura", "/api/v1/carrinho/itens").hasAnyRole("ADMIN", "OPERADOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/produtos", "/api/v1/caixa", "/api/v1/carrinho", "/api/v1/vendas/finalizacao/*").hasAnyRole("ADMIN", "OPERADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/caixa/abertura", "/api/v1/carrinho/itens", "/api/v1/vendas/finalizacao").hasAnyRole("ADMIN", "OPERADOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/carrinho", "/api/v1/carrinho/itens/*").hasAnyRole("ADMIN", "OPERADOR")
                         .anyRequest().denyAll())
                 .formLogin(form -> form

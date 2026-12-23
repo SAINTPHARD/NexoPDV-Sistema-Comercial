@@ -44,3 +44,39 @@
 .total-carrinho>p{font-size:12px;flex-basis:100%;color:#426a6d}
 @media(max-width:1200px){.terminal-grid{grid-template-columns:1fr}.terminal .busca{flex-wrap:wrap}.terminal .busca input{flex:1 1 100%}}
 @media(max-width:550px){.turno,.caixa-leitura{padding:18px}.turno-info{flex-basis:100%}.form-abertura{width:100%}.form-abertura input{flex:1;min-width:0}.campo-leitura{flex-wrap:wrap}.campo-leitura input{flex:1 1 100%}.campo-leitura button{width:100%}.terminal-grid .painel-titulo{padding:20px 16px 15px}.terminal .busca{padding:8px 16px 20px}.catalogo-controles{padding:0 16px 14px}.tabela-produtos,.tabela-carrinho{min-width:365px}}
+
+/* Confirmação de pagamento: seleção clara, total e troco, com registro explícito. */
+.receber-pagamento{flex-basis:100%;padding:14px;font-size:16px}
+.pagamento-form{padding:22px;display:grid;gap:17px;border-top:1px solid var(--line)}
+.pagamento-titulo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pagamento-titulo h3{font-size:19px;margin:0}
+.pagamento-form fieldset{margin:0;padding:0;border:0;min-width:0}
+.pagamento-form legend{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--muted)}
+.formas-pagamento{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opcao-pagamento{display:flex;align-items:center;gap:9px;padding:12px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px;font-weight:650;cursor:pointer}
+.opcao-pagamento.selecionada{border-color:var(--accent);background:#e5f3f0;color:#005951}
+.opcao-pagamento input,.confirmar-externo input{width:auto;accent-color:var(--accent);flex-shrink:0}
+.pagamento-valores{display:grid;gap:8px}
+.pagamento-valores label{font-size:13px;font-weight:650}
+.pagamento-valores input{font-size:18px;font-variant-numeric:tabular-nums}
+.troco{display:flex;align-items:center;justify-content:space-between;background:#edf6f3;padding:13px 14px;border-radius:9px;color:#005951;gap:10px}
+.troco strong{font-size:23px;font-variant-numeric:tabular-nums}
+.troco span,.aviso-pagamento,.nota-pagamento{font-size:13px}
+.aviso-pagamento{color:#a42d1b;margin:0}
+.confirmar-externo{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.45;cursor:pointer}
+.confirmar-externo input{margin-top:3px}
+.nota-pagamento{color:var(--muted);margin:0;line-height:1.5}
+.confirmar-venda{width:100%;padding:14px;font-size:16px}
+.venda-confirmada,.tentativa-pendente{padding:22px 24px;margin-bottom:18px}
+.venda-confirmada{border-color:#a4d6c8;background:#f6fcfa}
+.venda-confirmada-topo{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.venda-confirmada h2{margin:0;color:#005951}
+.venda-confirmada-topo p,.tentativa-pendente p{font-size:13px;color:var(--muted);margin:6px 0}
+.resumo-pagamento{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.resumo-pagamento>div{background:#e5f3ef;padding:13px 14px;border-radius:9px;display:grid;gap:4px}
+.resumo-pagamento span{font-size:12px;color:#426a6d}
+.resumo-pagamento strong{font-size:21px;color:#005951;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tentativa-pendente{border-color:#f2d2ab;background:#fff9ee}
+.tentativa-pendente h2{color:#77501b;margin:0}
+.acoes-pendentes{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+@media(max-width:550px){.pagamento-form,.venda-confirmada,.tentativa-pendente{padding:18px}.resumo-pagamento{grid-template-columns:1fr}.formas-pagamento{grid-template-columns:1fr}.venda-confirmada-topo button{width:100%}.acoes-pendentes button{width:100%}}

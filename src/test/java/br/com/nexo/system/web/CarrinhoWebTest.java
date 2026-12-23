@@ -2,10 +2,14 @@ package br.com.nexo.system.web;
 
 import br.com.nexo.system.domain.Caixa;
 import br.com.nexo.system.domain.Produto;
+import br.com.nexo.system.dto.FinalizacaoVenda;
+import br.com.nexo.system.dto.VendaConfirmada;
 import br.com.nexo.system.repository.ProdutoRepository;
 import br.com.nexo.system.service.CaixaService;
+import br.com.nexo.system.service.VendaService;
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -14,7 +18,8 @@ import static org.mockito.Mockito.*;
 class CarrinhoWebTest {
     private final CaixaService caixas = mock(CaixaService.class);
     private final ProdutoRepository produtos = mock(ProdutoRepository.class);
-    private final CarrinhoWeb carrinho = new CarrinhoWeb(caixas, produtos);
+    private final VendaService vendas = mock(VendaService.class);
+    private final CarrinhoWeb carrinho = new CarrinhoWeb(caixas, produtos, vendas);
     private final Produto produto = new Produto();
 
     @BeforeEach void preparar() {
@@ -74,6 +79,28 @@ class CarrinhoWebTest {
     @Test void trocaDeIdentidadeNaoReaproveitaCarrinho() {
         carrinho.adicionar(1L, 10L, 0L, 1L, "1", null);
         assertTrue(carrinho.consultar(2L).itens().isEmpty());
-        assertTrue(new CarrinhoWeb(caixas, produtos).consultar(1L).itens().isEmpty());
+        assertTrue(new CarrinhoWeb(caixas, produtos, vendas).consultar(1L).itens().isEmpty());
+    }
+
+    @Test void limpaSoAposCommitEReenvioNaoDescartaNovoCarrinho() {
+        var a = carrinho.adicionar(1L, 10L, 0L, 1L, "1", null);
+        var dados = new FinalizacaoVenda(a.chaveFinalizacao(), 10L, a.versao(), "PIX", a.total(), true);
+        var venda = mock(VendaConfirmada.class);
+        when(vendas.repetirFinalizacao(dados, 1L)).thenReturn(Optional.empty());
+        when(vendas.finalizarVendaWeb(a.itens(), dados, 1L))
+                .thenThrow(new IllegalStateException("preço atualizado"))
+                .thenReturn(venda);
+        assertThrows(IllegalStateException.class, () -> carrinho.finalizar(1L, dados));
+        assertEquals(a, carrinho.consultar(1L));
+        assertSame(venda, carrinho.finalizar(1L, dados));
+        var limpo = carrinho.consultar(1L);
+        assertTrue(limpo.itens().isEmpty());
+        assertNull(limpo.chaveFinalizacao());
+        var novo = carrinho.adicionar(1L, 10L, limpo.versao(), 1L, "1", null);
+        assertNotEquals(a.chaveFinalizacao(), novo.chaveFinalizacao());
+        when(vendas.repetirFinalizacao(dados, 1L)).thenReturn(Optional.of(venda));
+        assertSame(venda, carrinho.finalizar(1L, dados));
+        assertEquals(novo, carrinho.consultar(1L));
+        verify(vendas, times(2)).finalizarVendaWeb(a.itens(), dados, 1L);
     }
 }

@@ -2,17 +2,21 @@ package br.com.nexo.system.web;
 
 import br.com.nexo.system.domain.Caixa;
 import br.com.nexo.system.domain.Usuario;
+import br.com.nexo.system.dto.FinalizacaoVenda;
+import br.com.nexo.system.dto.VendaConfirmada;
 import br.com.nexo.system.service.CaixaService;
+import br.com.nexo.system.service.VendaService;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Abertura persistida e carrinho temporário, sem endpoint de finalização de venda. */
+/** Operação do caixa, rascunho de venda e finalização transacional. */
 @RestController
 @RequestMapping("/api/v1")
 @Profile("web")
@@ -20,11 +24,13 @@ public class WebOperacaoController {
     private final WebUsuarioDetailsService usuarios;
     private final CaixaService caixas;
     private final CarrinhoWeb carrinho;
+    private final VendaService vendas;
 
-    public WebOperacaoController(WebUsuarioDetailsService usuarios, CaixaService caixas, CarrinhoWeb carrinho) {
+    public WebOperacaoController(WebUsuarioDetailsService usuarios, CaixaService caixas, CarrinhoWeb carrinho, VendaService vendas) {
         this.usuarios = usuarios;
         this.caixas = caixas;
         this.carrinho = carrinho;
+        this.vendas = vendas;
     }
 
     @GetMapping("/caixa")
@@ -66,6 +72,25 @@ public class WebOperacaoController {
         return carrinho.limpar(usuario(principal).getId(), versao);
     }
 
+    @PostMapping("/vendas/finalizacao")
+    public VendaConfirmada finalizar(Principal principal, @RequestBody PagamentoDto entrada) {
+        Long operadorId = usuario(principal).getId();
+        String recebido = entrada.valorPago();
+        if (recebido == null || !recebido.strip().matches("[0-9]{1,8}([.,][0-9]{1,2})?")) {
+            throw new IllegalArgumentException("Informe o valor recebido com até duas casas decimais.");
+        }
+        var dados = new FinalizacaoVenda(entrada.chave(), entrada.caixaId(), entrada.versao(),
+                entrada.formaPagamento(), new BigDecimal(recebido.strip().replace(',', '.')),
+                entrada.recebimentoConfirmado());
+        return carrinho.finalizar(operadorId, dados);
+    }
+
+    @GetMapping("/vendas/finalizacao/{chave}")
+    public VendaConfirmada consultarVenda(Principal principal, @PathVariable UUID chave) {
+        return vendas.consultarConfirmacao(chave, usuario(principal).getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
     private Usuario usuario(Principal principal) {
         try {
             return usuarios.contaAtiva(principal == null ? null : principal.getName());
@@ -88,6 +113,8 @@ public class WebOperacaoController {
 
     public record AberturaDto(String valorInicial) {}
     public record AdicaoDto(Long caixaId, Long versao, Long produtoId, String quantidade, String entrada) {}
+    public record PagamentoDto(UUID chave, Long caixaId, Long versao, String formaPagamento,
+                              String valorPago, Boolean recebimentoConfirmado) {}
     public record ErroDto(String message) {}
     public record CaixaDto(Long id, String status, BigDecimal valorInicial, LocalDateTime dataAbertura,
                            Long operadorAberturaId) {

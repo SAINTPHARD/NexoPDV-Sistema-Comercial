@@ -1,4 +1,4 @@
-# Nexo PDV Web — abertura de caixa e carrinho (0.2.0)
+# Nexo PDV Web — finalização de vendas (0.3.0)
 
 Esta branch inicia a migração web sem modificar a release desktop v1.0.0.
 O modo desktop continua sendo o padrão. O modo web utiliza o mesmo Spring Boot,
@@ -6,15 +6,28 @@ as entidades, repositórios, PostgreSQL e Flyway existentes. A interface React
 consulta produtos reais, sem dados simulados.
 
 **Escopo:** autenticação, identidade do operador, catálogo, abertura de caixa
-persistida no PostgreSQL e carrinho temporário na sessão HTTP. A finalização
-de vendas, pagamentos, fechamento de caixa, cancelamento de vendas e baixa
-de estoque ainda não estão expostos nesta API.
+persistida no PostgreSQL, carrinho temporário na sessão HTTP, finalização
+transacional, registro manual de pagamentos em dinheiro, PIX, débito e crédito,
+troco calculado no servidor e baixa automática de estoque. Fechamento de caixa,
+sangria, suprimento, cancelamento de vendas registradas, histórico e impressão
+ainda não estão expostos nesta API. Não há processamento de pagamentos externos
+nem emissão fiscal.
 
 As regras compartilhadas de composição de itens estão em RegrasItemVenda,
 usadas pelo JavaFX, pela API web e pelo VendaService (precisão e cálculo).
 A abertura reaproveita CaixaService com identidade explícita do operador HTTP,
 sem definir o usuário global do desktop. O índice único já existente no banco
-protege a abertura simultânea de dois turnos; não houve nova migration.
+protege a abertura simultânea de dois turnos. A finalização reaproveita o
+VendaService: valida operador, turno, versão do carrinho, preços vigentes,
+pagamento e disponibilidade sob bloqueio de registros. A venda e seus itens
+são persistidos junto da baixa de estoque em uma única transação. Se uma
+validação falhar, nenhuma baixa ou venda parcial permanece.
+
+A migration V9 adiciona uma chave UUID única de finalização e a versão do
+carrinho à venda. Vendas desktop e legadas mantêm esses campos nulos. Repetir
+a mesma finalização, com os mesmos dados e operador, recupera o registro
+original, inclusive após fechar o turno. A versão do carrinho não autoriza
+alterações de preço pelo cliente.
 
 ## Arquitetura local
 
@@ -58,6 +71,11 @@ O modo web usa as variáveis de ambiente, não a configuração DPAPI do desktop
 A inicialização aplica as migrations existentes à base configurada. Confira
 o ambiente e faça backup antes de iniciar contra uma base que contenha dados.
 
+**Não utilize a base da release v1.0.0.** A V9 altera o schema e a versão
+desktop publicada não conhece essa migration. Use `nexo_db_web_test` ou
+outra base descartável e, se necessário, o desktop compilado desta mesma branch.
+A release e sua tag não foram atualizadas.
+
 Em outro PowerShell, na mesma raiz:
 
 ```powershell
@@ -90,7 +108,28 @@ seguido de Enter. A busca de catálogo prioriza resultados exatos; lista até
    vinculado ao turno anterior deve ser descartado explicitamente antes de
    iniciar outro. A API recusa mutações com turno ou versão desatualizados.
 
-### Frente de caixa web — captura de homologação
+6. Clique em **Receber pagamento**. Escolha dinheiro, PIX, débito ou crédito.
+   Em dinheiro, informe o valor recebido (igual ou superior ao total); a tela
+   mostra uma estimativa de troco e o servidor calcula o valor definitivo.
+   Para PIX e cartão, confirme na conta bancária ou maquininha que o valor
+   exato foi recebido; só então marque a confirmação manual. O Nexo não
+   inicia, consulta nem verifica essas transações.
+7. Clique em **Confirmar venda**. Após o commit no PostgreSQL, a interface
+   apresenta o identificador da venda, forma de pagamento, total recebido
+   e troco; o carrinho é limpo e o catálogo atualizado. Clique em **Nova venda**
+   para continuar. A confirmação é comercial, não fiscal. Não há impressão
+   nem documento do consumidor no fluxo web atual.
+8. Se a resposta se perder, não cobre novamente: a interface tenta recuperar
+   a confirmação pela mesma chave. Se continuar pendente, atualize a mesma
+   aba ou use **Verificar confirmação**. Volte a autenticar-se com o mesmo
+   operador se a sessão expirar. Se necessário, use a opção **Repetir registro** para repetir o
+   registro, que mantém a chave e os dados originais. A tentativa pendente
+   fica no sessionStorage daquela aba; fechar a aba ou eliminar os dados do
+   navegador pode perder essa referência. Se a chave não estiver disponível,
+   confira o histórico de vendas usando o desktop compilado desta branch
+   antes de registrar qualquer nova operação.
+
+### Frente de caixa web — histórico da 0.2.0
 
 ![Frente de caixa web com turno aberto, fundo de R$ 50, catálogo e carrinho com duas linhas](web/frente-caixa-desktop.png)
 
@@ -99,11 +138,29 @@ linhas do produto de teste e total do rascunho de R$ 13,73. Nenhuma venda foi
 registrada. Os produtos e o operador são da base descartável.
 [Ver a captura em viewport móvel (390 px)](web/frente-caixa-mobile.png).
 
-**Atenção:** a abertura de caixa é real. Teste apenas em uma base descartável.
-O carrinho não reserva estoque, não cria venda, não recebe pagamento e não
-emite cupom. Ele não sobrevive à reinicialização do servidor. Ainda não há
-fechamento de caixa web: use o desktop conectado à mesma base de homologação
-para fechar o turno, ou descarte a base de testes ao concluir.
+### Pagamento em dinheiro — versão 0.3.0
+
+![Pagamento em dinheiro, duas unidades de leite, total de R$ 10,98, valor recebido de R$ 20,00 e troco estimado de R$ 9,02](web/pagamento-dinheiro-0.3.0.png)
+
+Antes da confirmação, o estoque do leite mostra 100 unidades. O total do
+carrinho é R$ 10,98 e o valor recebido informado é R$ 20,00.
+
+### Venda registrada — versão 0.3.0
+
+![Venda número 1 em dinheiro, total de R$ 10,98, recebido R$ 20,00, troco R$ 9,02, estoque 98 e carrinho vazio](web/venda-confirmada-0.3.0.png)
+
+Após a confirmação, a venda nº 1 foi persistida, o troco confirmado é R$ 9,02,
+o estoque passou de 100 para 98 unidades e o carrinho está vazio.
+[Ver homologação do pagamento em débito no viewport móvel de 390 px](web/pagamento-mobile-0.3.0.png):
+uma unidade de leite por R$ 5,49, com confirmação manual do recebimento
+na máquina de cartão, antes de registrar a venda.
+
+**Atenção:** a abertura e a venda são reais. Teste apenas em uma base descartável.
+O carrinho não reserva estoque; os preços e o estoque são revalidados na
+finalização. O rascunho não sobrevive à reinicialização do servidor, mas vendas
+confirmadas e suas chaves ficam no PostgreSQL. Ainda não há fechamento de caixa
+web: use o desktop compilado desta branch conectado à mesma base de homologação
+ou descarte a base de testes ao concluir.
 
 ## Execução local sem Vite
 
@@ -134,18 +191,19 @@ execute o mesmo JAR sem a opção --web.
 | GET | /api/v1/produtos?q=... | Autenticado | Lista de produtos ativos |
 | GET | /api/v1/caixa | Autenticado | Estado atual e dados do turno |
 | POST | /api/v1/caixa/abertura | Autenticado + CSRF | 201: turno aberto |
-| GET | /api/v1/carrinho | Autenticado | Rascunho, turno, versão, itens e total |
+| GET | /api/v1/carrinho | Autenticado | Rascunho, turno, versão, chaveFinalizacao, itens e total |
 | POST | /api/v1/carrinho/itens | Autenticado + CSRF | Rascunho atualizado |
 | DELETE | /api/v1/carrinho/itens/{numero}?versao=... | Autenticado + CSRF | Rascunho atualizado |
 | DELETE | /api/v1/carrinho?versao=... | Autenticado + CSRF | Rascunho vazio |
+| POST | /api/v1/vendas/finalizacao | Autenticado + CSRF | 200: venda registrada ou confirmação original |
+| GET | /api/v1/vendas/finalizacao/{chave} | Operador da venda | 200: confirmação persistida; 404 se não encontrada |
 | POST | /api/v1/logout | CSRF | 204 |
 
 O login recebe application/x-www-form-urlencoded (username e password).
 POSTs e DELETEs exigem o token CSRF recuperado de /csrf; obtenha outro token após login e
 logout. A sessão HTTP é separada da sessão global do desktop, usa cookie HttpOnly,
 SameSite=Strict e expira após 30 minutos de inatividade. A conta é revalidada
-em cada operação. A API não serializa entidades com senhas nem expõe endpoints
-de finalização de vendas. Não habilite acesso remoto antes de configurar HTTPS,
+em cada operação. A API não serializa entidades com senhas. Não habilite acesso remoto antes de configurar HTTPS,
 limites de tentativas de login e uma política de segurança apropriada.
 
 ### Corpos JSON de operação
@@ -167,11 +225,29 @@ por GET /caixa e GET /carrinho, e os valores abaixo são apenas ilustrativos):
 {"caixaId":1,"versao":1,"produtoId":2,"quantidade":"0,500"}
 ```
 
+Finalização (use a chaveFinalizacao, caixaId e versão do GET /carrinho,
+sem enviar itens, preço ou total):
+
+```json
+{"chave":"7b63a310-0bb0-42d4-8058-f21dcbd83340","caixaId":1,"versao":2,"formaPagamento":"DINHEIRO","valorPago":"20,00","recebimentoConfirmado":true}
+```
+
+Formas aceitas: DINHEIRO, PIX, DEBITO, CREDITO. Para PIX e cartão, o valor
+deve ser exatamente o total e o recebimento deve ser confirmado pelo operador
+(`recebimentoConfirmado: true`). Para dinheiro, o valor recebido pode superar
+o total. A resposta traz ID, chave, versão, caixa, operador, data/hora, status,
+forma, total, valor pago, troco e itens persistidos. Uma repetição com a mesma
+chave, operador e parâmetros recupera o mesmo registro sem nova baixa.
+Consulte GET /vendas/finalizacao/{chave} para recuperar a confirmação inclusive
+após reiniciar o servidor. Um 404 informa que a venda não foi localizada para
+aquele operador naquele instante; não prova que um recebimento externo não
+ocorreu. Não gere uma nova chave para repetir uma cobrança.
+
 Não envie preço ou subtotal: os valores vêm do produto persistido no banco.
 A versão do rascunho é incrementada a cada mutação; em caso de HTTP 409,
 consulte o caixa e o carrinho novamente antes de alterar. HTTP 400 indica
 entrada inválida; 401 sessão inválida; 403 autorização/CSRF; 409 conflito de
-estado, turno, versão ou disponibilidade de estoque. O 409 de estoque não
+estado, turno, versão, preços, chave de finalização ou disponibilidade de estoque. O 409 de estoque não
 altera as linhas já existentes. O limite temporário é de 500 linhas.
 
 ## Homologação antes de operar
@@ -186,11 +262,41 @@ altera as linhas já existentes. O limite temporário é de 500 linhas.
    código e seleção, confira subtotal e total, remova e limpe itens.
 6. Confira a separação de carrinhos em sessões distintas, a recuperação após
    atualizar a página, a rejeição de estoque insuficiente, e a troca de turno.
-7. Desconecte a internet com o servidor e PostgreSQL locais ligados;
-   confirme que a abertura e as consultas/mutações do rascunho funcionam.
-8. Confirme que o modo desktop abre e executa a homologação original.
+7. Finalize dinheiro com valor exato e com troco, PIX, débito e crédito; rejeite
+   valor insuficiente, valores divergentes e estoque insuficiente. Compare as
+   vendas, itens, totais e baixas com o banco; repita a chave e simule perda
+   da resposta após o commit. Confira a recuperação sem duplicidade.
+8. Desconecte a internet com o servidor e PostgreSQL locais ligados; confirme
+   abertura, carrinho e finalização em dinheiro. Pagamentos externos dependem
+   da infraestrutura utilizada para recebê-los.
+9. Confirme que o modo desktop desta branch abre e executa a homologação original.
 
-## Validação da 0.2.0 — 23/12/2026
+## Validação da 0.3.0 — 23/12/2026
+
+Ambiente Linux isolado, Java 25, PostgreSQL 18.3 e Node 24:
+- Java: 53 testes registrados, 52 aprovados, 0 falhas, 0 erros, 1 ignorado
+  (DPAPI exclusivo do Windows). Empacotamento do JAR e migrações de base
+  limpa e upgrade V6–V9 aprovados.
+- Testes de integração PostgreSQL: troco e pagamentos exatos, rollback integral
+  para falha de pagamento ou estoque, preço alterado, turno encerrado,
+  confirmação manual exigida e isolamento de operador. Concorrência de
+  solicitações com a mesma chave produziu uma venda; concorrência disputando
+  a última unidade do produto permitiu somente uma venda.
+- Frontend React: 10 testes aprovados; build de produção concluído.
+- Chromium + API + PostgreSQL reais: dinheiro (troco R$ 9,02), PIX, débito
+  e crédito registrados; simulação de resposta perdida após commit com
+  recuperação após recarga, repetição sem duplicidade e recuperação após
+  reinício do JAR com nova sessão do mesmo operador.
+- Banco de homologação do teste ponta a ponta: 4 vendas, 4 chaves distintas,
+  4 itens, total R$ 27,45, troco acumulado R$ 9,02 e estoque de leite 95
+  (inicial 100). Requisições sem CSRF e consultas para outro operador
+  foram rejeitadas; pagamento insuficiente preservou o carrinho.
+- Capturas reais desktop e mobile verificadas; no viewport móvel de 390 px,
+  não houve overflow horizontal. Sem GitHub Actions nem serviço pago.
+- Pendente: homologação Windows/DPAPI, desconexão física da internet,
+  operação com leitor e maquininha físicos e validação comercial/fiscal.
+
+## Histórico: validação da 0.2.0 — 23/12/2026
 
 Ambiente descartável Linux com PostgreSQL 18.3, Java 25 e Node 24.
 - Suíte Java (incluindo migração e backend desktop): 45 testes registrados,
@@ -232,9 +338,8 @@ teste DPAPI no Windows permanecem como itens de homologação local.
 
 ## Próximo incremento
 
-Adaptar VendaService para receber a identidade autenticada explicitamente na
-finalização, validar turno e preços sob bloqueio, calcular pagamento e troco
-no servidor, persistir venda com baixa de estoque transacional, auditoria e
-idempotência. Só limpar o rascunho após confirmação segura da venda. Depois:
-movimentações e fechamento de caixa, histórico, impressão, backup e
-empacotamento local.
+Implementar movimentações de caixa (sangria e suprimento), fechamento de
+turno com conferência do dinheiro físico, histórico e cancelamento de vendas,
+relatórios, impressão de comprovante não fiscal, backup e empacotamento local.
+Manter as regras compartilhadas entre desktop e web e homologar o conjunto
+em Windows, primeiro com uma base descartável.

@@ -3,6 +3,8 @@ package br.com.nexo.system.repository;
 import java.math.BigDecimal; // Representa somas monetárias exatas.
 import java.time.LocalDateTime; // Define o início do período de vendas.
 import java.util.List; // Representa as vendas carregadas.
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.domain.Pageable; // Limita a janela do histórico.
 import org.springframework.data.jpa.repository.JpaRepository; // Fornece operações JPA.
@@ -30,6 +32,9 @@ public interface VendaRepository extends JpaRepository<Venda, Long> { // Reúne 
             + "GROUP BY i.produto.codigoBarras, i.produto.descricao ORDER BY SUM(i.subtotal) DESC")
     List<Object[]> rankingProdutos(@Param("inicio") LocalDateTime inicio,
                                    @Param("fim") LocalDateTime fim, Pageable pageable);
+
+    @Query("SELECT DISTINCT v FROM Venda v LEFT JOIN FETCH v.itens WHERE v.chaveFinalizacao = :chave AND v.operadorId = :operador ORDER BY v.id")
+    Optional<Venda> buscarConfirmacaoWeb(@Param("chave") UUID chave, @Param("operador") Long operador);
 
     // JpaRepository fornece save, consultas por ID e paginação sem implementação manual.
     @Query("SELECT COALESCE(SUM(v.valorTotal), 0) FROM Venda v "

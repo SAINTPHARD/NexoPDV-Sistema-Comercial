@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -69,6 +70,11 @@ public class Venda {
     @Column(name = "operador_nome", length = 120)
     private String operadorNome;
 
+    @Column(name = "chave_finalizacao", updatable = false)
+    private UUID chaveFinalizacao;
+    @Column(name = "versao_carrinho", updatable = false)
+    private Long versaoCarrinho;
+
     // Construtor público exigido pelo JPA.
     public Venda() { }
 
@@ -110,6 +116,12 @@ public class Venda {
         if (itens != null) {
             itens.forEach(this::adicionarItem);
         }
+    }
+    public UUID getChaveFinalizacao() { return chaveFinalizacao; }
+    public Long getVersaoCarrinho() { return versaoCarrinho; }
+    public void registrarFinalizacaoWeb(UUID chave, Long versao) {
+        this.chaveFinalizacao = chave;
+        this.versaoCarrinho = versao;
     }
     public Long getOperadorId() { return operadorId; }
     public String getOperadorNome() { return operadorNome; }

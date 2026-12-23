@@ -11,7 +11,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 @EnabledIfEnvironmentVariable(named = "NEXO_RUN_UPGRADE_TEST", matches = "true")
 class FlywayUpgradeIntegrationTest {
     @Test
-    void atualizaV6ParaV8PreservandoVendasEUsuarioComSenhaForte() throws Exception {
+    void atualizaV6ParaV9PreservandoVendasEUsuarioComSenhaForte() throws Exception {
         String url = "jdbc:postgresql://localhost:5432/nexo_db_upgrade_test";
         String user = System.getenv().getOrDefault("DB_USERNAME_TEST", "postgres");
         String password = System.getenv().getOrDefault("DB_PASSWORD_TEST", "");
@@ -47,12 +47,14 @@ class FlywayUpgradeIntegrationTest {
 
         Flyway.configure().dataSource(url, user, password).load().migrate();
         try (var conn = DriverManager.getConnection(url, user, password)) {
-            try (var st = conn.prepareStatement("SELECT valor_total, operador_id FROM public.vendas WHERE id=?")) {
+            try (var st = conn.prepareStatement("SELECT valor_total, operador_id, chave_finalizacao, versao_carrinho FROM public.vendas WHERE id=?")) {
                 st.setLong(1, vendaId);
                 try (var rs = st.executeQuery()) {
                     assertTrue(rs.next());
                     assertEquals(new java.math.BigDecimal("5.49"), rs.getBigDecimal(1));
                     assertNull(rs.getObject(2), "Não inventar operador histórico.");
+                    assertNull(rs.getObject(3), "Venda legada não recebe chave web inventada.");
+                    assertNull(rs.getObject(4));
                 }
             }
             try (var st = conn.createStatement();
