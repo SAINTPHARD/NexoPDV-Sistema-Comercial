@@ -1,7 +1,8 @@
 export class ApiError extends Error {
-  constructor(status) {
-    super('HTTP ' + status)
+  constructor(status, mensagem) {
+    super(mensagem || 'HTTP ' + status)
     this.status = status
+    this.mensagem = mensagem
   }
 }
 
@@ -9,19 +10,35 @@ async function request(path, options = {}) {
   const response = await fetch('/api/v1' + path, {
     credentials: 'same-origin', cache: 'no-store', ...options
   })
-  if (!response.ok) throw new ApiError(response.status)
+  if (!response.ok) {
+    let mensagem
+    if (response.status === 400 || response.status === 409) {
+      try {
+        const erro = await response.json()
+        if (typeof erro.message === 'string' && erro.message.length < 350) mensagem = erro.message
+      } catch { /* Um erro não JSON recebe uma mensagem genérica na interface. */ }
+    }
+    throw new ApiError(response.status, mensagem)
+  }
   return response.status === 204 ? null : response.json()
 }
 
-async function post(path, body) {
+async function alterar(method, path, body, json = false) {
   const csrf = await request('/csrf')
-  return request(path, { method: 'POST', body,
-    headers: { [csrf.headerName]: csrf.token } })
+  const headers = { [csrf.headerName]: csrf.token }
+  if (json) headers['Content-Type'] = 'application/json'
+  return request(path, { method, body: json ? JSON.stringify(body) : body, headers })
 }
 
 export const api = {
   me: () => request('/me'),
-  login: (login, senha) => post('/login', new URLSearchParams({ username: login, password: senha })),
-  logout: () => post('/logout'),
-  produtos: (q, signal) => request('/produtos?' + new URLSearchParams({ q }), { signal })
+  login: (login, senha) => alterar('POST', '/login', new URLSearchParams({ username: login, password: senha })),
+  logout: () => alterar('POST', '/logout'),
+  produtos: (q, signal) => request('/produtos?' + new URLSearchParams({ q }), { signal }),
+  caixa: () => request('/caixa'),
+  carrinho: () => request('/carrinho'),
+  abrirCaixa: valorInicial => alterar('POST', '/caixa/abertura', { valorInicial }, true),
+  adicionarItem: entrada => alterar('POST', '/carrinho/itens', entrada, true),
+  removerItem: (numero, versao) => alterar('DELETE', '/carrinho/itens/' + encodeURIComponent(numero) + '?' + new URLSearchParams({ versao })),
+  limparCarrinho: versao => alterar('DELETE', '/carrinho?' + new URLSearchParams({ versao }))
 }

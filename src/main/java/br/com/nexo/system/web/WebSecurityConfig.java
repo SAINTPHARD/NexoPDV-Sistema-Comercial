@@ -2,7 +2,9 @@ package br.com.nexo.system.web;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.util.HttpSessionMutexListener;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
@@ -17,6 +19,12 @@ import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 @EnableWebSecurity
 @Profile("web")
 public class WebSecurityConfig {
+    /** Fornece um mutex estável para inicialização concorrente de beans com escopo de sessão. */
+    @Bean
+    ServletListenerRegistrationBean<HttpSessionMutexListener> mutexSessao() {
+        return new ServletListenerRegistrationBean<>(new HttpSessionMutexListener());
+    }
+
     @Bean
     SecurityFilterChain nexoWebSecurity(HttpSecurity http, WebUsuarioDetailsService usuarios,
                                         PasswordEncoder encoder) throws Exception {
@@ -29,7 +37,9 @@ public class WebSecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/api/v1/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/produtos").hasAnyRole("ADMIN", "OPERADOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/produtos", "/api/v1/caixa", "/api/v1/carrinho").hasAnyRole("ADMIN", "OPERADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/caixa/abertura", "/api/v1/carrinho/itens").hasAnyRole("ADMIN", "OPERADOR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/carrinho", "/api/v1/carrinho/itens/*").hasAnyRole("ADMIN", "OPERADOR")
                         .anyRequest().denyAll())
                 .formLogin(form -> form
                         .loginPage("/")

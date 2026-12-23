@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,15 +45,35 @@ public class CaixaService {
 
     @Transactional
     public Caixa abrirCaixa(BigDecimal valorInicial) {
+        return abrirCaixaInterno(valorInicial, authService.exigirUsuarioLogado().getId());
+    }
+
+    /** Chamado com o ID obtido da sessão HTTP autenticada; nunca do corpo da requisição. */
+    @Transactional
+    public Caixa abrirCaixa(BigDecimal valorInicial, Long operadorId) {
+        return abrirCaixaInterno(valorInicial, authService.exigirUsuarioAtivo(operadorId).getId());
+    }
+
+    private Caixa abrirCaixaInterno(BigDecimal valorInicial, Long operador) {
         BigDecimal inicial = validarValor(valorInicial, true);
-        Long operador = authService.exigirUsuarioLogado().getId();
         if (caixaRepository.bloquearCaixaAberto().isPresent()) throw new IllegalStateException("Já existe um caixa aberto.");
         Caixa caixa = new Caixa();
         caixa.setDataAbertura(LocalDateTime.now());
         caixa.setValorInicial(inicial);
         caixa.setStatus(ABERTO);
         caixa.setOperadorAberturaId(operador);
-        return caixaRepository.save(caixa);
+        try {
+            // Quando ainda não há linha aberta, o índice único do banco também protege a corrida.
+            return caixaRepository.saveAndFlush(caixa);
+        } catch (DataIntegrityViolationException erro) {
+            for (Throwable causa = erro; causa != null; causa = causa.getCause()) {
+                if (causa instanceof ConstraintViolationException violacao
+                        && "ux_caixa_aberto_unico".equals(violacao.getConstraintName())) {
+                    throw new IllegalStateException("Já existe um caixa aberto.", erro);
+                }
+            }
+            throw erro;
+        }
     }
 
     @Transactional

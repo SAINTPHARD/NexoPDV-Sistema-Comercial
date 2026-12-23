@@ -6,7 +6,6 @@ import br.com.nexo.system.repository.CaixaRepository;
 import br.com.nexo.system.repository.ProdutoRepository;
 import br.com.nexo.system.repository.VendaRepository;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
@@ -40,7 +39,7 @@ public class VendaService {
             String formaPagamento, String cpfCliente) {
         if (linhas == null || linhas.isEmpty()) throw new IllegalArgumentException("A venda precisa ter pelo menos um item.");
         FormaPagamento pagamento = FormaPagamento.de(formaPagamento);
-        BigDecimal pago = valorExato(valorPago, 2, 10, "Valor recebido");
+        BigDecimal pago = RegrasItemVenda.valorExato(valorPago, 2, 10, "Valor recebido");
         if (pago.signum() < 0) throw new IllegalArgumentException("Informe um valor recebido válido.");
         String documento = normalizarDocumento(cpfCliente);
         Usuario operador = authService.exigirUsuarioLogado();
@@ -59,17 +58,15 @@ public class VendaService {
         BigDecimal total = BigDecimal.ZERO;
         for (ItemCupomRow linha : linhas) {
             if (linha == null || linha.produtoId() == null) throw new IllegalArgumentException("Produto inválido.");
-            BigDecimal quantidade = valorExato(linha.quantidade(), 3, 10, "Quantidade");
-            if (quantidade.signum() <= 0) throw new IllegalArgumentException("A quantidade deve ser maior que zero.");
+            BigDecimal quantidade = RegrasItemVenda.validarQuantidade(linha.quantidade());
             Produto produto = produtoRepository.bloquearPorId(linha.produtoId())
                     .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado."));
             if (!Boolean.TRUE.equals(produto.getAtivo())) throw new IllegalStateException("Produto inativo: " + produto.getDescricao());
-            BigDecimal preco = valorExato(produto.getPrecoVenda(), 2, 10, "Preço do produto");
-            if (preco.signum() <= 0) throw new IllegalArgumentException("Preço inválido.");
+            BigDecimal preco = RegrasItemVenda.validarPreco(produto.getPrecoVenda());
             if (linha.unitario() == null || preco.compareTo(linha.unitario()) != 0) {
                 throw new IllegalStateException("Preço atualizado. Remova e adicione novamente: " + produto.getDescricao());
             }
-            BigDecimal subtotal = valorExato(preco.multiply(quantidade).setScale(2, RoundingMode.HALF_UP), 2, 10, "Subtotal");
+            BigDecimal subtotal = RegrasItemVenda.subtotal(preco, quantidade);
             if (linha.subtotal() == null || subtotal.compareTo(linha.subtotal()) != 0) {
                 throw new IllegalArgumentException("Subtotal incompatível com o preço e a quantidade.");
             }
@@ -90,7 +87,7 @@ public class VendaService {
             total = total.add(subtotal);
         }
 
-        total = valorExato(total, 2, 10, "Total da venda");
+        total = RegrasItemVenda.valorExato(total, 2, 10, "Total da venda");
         if (pago.compareTo(total) < 0) throw new IllegalArgumentException("O valor recebido é menor que o total da venda.");
         if (pagamento != FormaPagamento.DINHEIRO && pago.compareTo(total) != 0) {
             throw new IllegalArgumentException("PIX e cartão devem ter valor igual ao total, sem troco.");
@@ -99,17 +96,6 @@ public class VendaService {
         venda.setValorPago(pago);
         venda.setTroco(pago.subtract(total));
         return vendaRepository.save(venda);
-    }
-
-    private static BigDecimal valorExato(BigDecimal valor, int escala, int precisao, String campo) {
-        if (valor == null) throw new IllegalArgumentException(campo + " obrigatório.");
-        try {
-            BigDecimal normalizado = valor.setScale(escala, RoundingMode.UNNECESSARY);
-            if (normalizado.precision() > precisao) throw new ArithmeticException();
-            return normalizado;
-        } catch (ArithmeticException erro) {
-            throw new IllegalArgumentException(campo + " excede a precisão permitida.");
-        }
     }
 
     private static String normalizarDocumento(String documento) {

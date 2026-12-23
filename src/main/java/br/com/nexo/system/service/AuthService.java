@@ -43,7 +43,13 @@ public class AuthService {
     public Usuario exigirUsuarioLogado() {
         Usuario atual = usuarioLogado;
         if (atual == null) throw new IllegalStateException("Faça login antes de operar o PDV.");
-        return usuarioRepository.findById(atual.getId())
+        return exigirUsuarioAtivo(atual.getId());
+    }
+
+    /** Valida uma identidade fornecida pelo mecanismo de autenticação, sem usar a sessão global. */
+    public Usuario exigirUsuarioAtivo(Long id) {
+        if (id == null) throw new IllegalStateException("Sessão inválida. Faça login novamente.");
+        return usuarioRepository.findById(id)
                 .filter(u -> Boolean.TRUE.equals(u.getAtivo()) && !u.isRedefinicaoPendente())
                 .orElseThrow(() -> new IllegalStateException("Sessão inválida. Faça login novamente."));
     }

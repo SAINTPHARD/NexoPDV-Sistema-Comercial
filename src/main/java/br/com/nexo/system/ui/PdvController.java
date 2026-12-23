@@ -10,7 +10,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -29,6 +28,7 @@ import br.com.nexo.system.service.AuthService;
 import br.com.nexo.system.service.BackupService;
 import br.com.nexo.system.ui.JavaFxNavigationService;
 import br.com.nexo.system.service.VendaService;
+import br.com.nexo.system.service.RegrasItemVenda;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -470,19 +470,14 @@ public class PdvController {
 
         if (entrada.isEmpty()) return;
 
-        BigDecimal quantidade = BigDecimal.ONE;
-        String codigo = entrada;
-
-        if (entrada.contains("*")) {
-            String[] partes = entrada.split("\\*", 2);
-            try {
-                quantidade = new BigDecimal(partes[0].replace(",", "."));
-                codigo = partes[1].trim();
-            } catch (NumberFormatException e) {
-                lblMensagemErro.setText("Quantidade inválida antes do '*'.");
-                return;
-            }
+        RegrasItemVenda.EntradaCodigo interpretada;
+        try {
+            interpretada = RegrasItemVenda.interpretarCodigo(entrada);
+        } catch (IllegalArgumentException erro) {
+            mostrarErroInline(erro.getMessage());
+            return;
         }
+        String codigo = interpretada.codigo();
 
         Optional<Produto> produtoOpt = produtoRepository.findByCodigoBarrasAndAtivoTrue(codigo);
         if (produtoOpt.isEmpty()) {
@@ -490,7 +485,7 @@ public class PdvController {
             return;
         }
 
-        registrarItem(produtoOpt.get(), quantidade);
+        registrarItem(produtoOpt.get(), interpretada.quantidade());
     }
 
     /**
@@ -498,35 +493,13 @@ public class PdvController {
      */
     private void registrarItem(Produto produto, BigDecimal quantidade) {
         if (!exigirCaixaAberto()) return;
-        if (quantidade == null || quantidade.stripTrailingZeros().scale() > 3) {
-            mostrarErroInline("Informe quantidade com até três casas decimais.");
+        ItemCupomRow linha;
+        try {
+            linha = RegrasItemVenda.criarLinha(itensCupom.size() + 1, produto, quantidade, itensCupom);
+        } catch (IllegalArgumentException | IllegalStateException erro) {
+            mostrarErroInline(erro.getMessage());
             return;
         }
-        BigDecimal quantidadeNoCupom = itensCupom.stream()
-                .filter(item -> Objects.equals(item.produtoId(), produto.getId()))
-                .map(ItemCupomRow::quantidade)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal quantidadeSolicitada = quantidadeNoCupom.add(quantidade);
-        BigDecimal estoqueDisponivel = produto.getEstoqueAtual() == null
-                ? BigDecimal.ZERO : produto.getEstoqueAtual();
-        if (quantidade.signum() <= 0 || quantidadeSolicitada.compareTo(estoqueDisponivel) > 0) {
-            mostrarErroInline("Saldo disponível de " + produto.getDescricao() + ": " + estoqueDisponivel);
-            return;
-        }
-        BigDecimal subtotalItem = produto.getPrecoVenda()
-                .multiply(quantidade)
-                .setScale(2, RoundingMode.HALF_UP);
-
-        int numeroItem = itensCupom.size() + 1;
-        ItemCupomRow linha = new ItemCupomRow(
-                numeroItem,
-                produto.getId(),
-                produto.getCodigoBarras(),
-                produto.getDescricao(),
-                quantidade,
-                produto.getPrecoVenda(),
-                subtotalItem
-        );
 
         itensCupom.add(linha);
         tabelaItens.scrollTo(linha);
@@ -535,7 +508,7 @@ public class PdvController {
         lblUltimoProduto.setText(produto.getDescricao());
         lblUltimaQtd.setText(String.format("%.3f", quantidade));
         lblUltimoUnitario.setText(moedaFormat.format(produto.getPrecoVenda()));
-        lblUltimoTotal.setText(moedaFormat.format(subtotalItem));
+        lblUltimoTotal.setText(moedaFormat.format(linha.subtotal()));
 
         atualizarTotais();
     }

@@ -384,7 +384,7 @@ Outro exemplo de fechamento, referente a um turno diferente: fundo inicial de R$
 - O comprovante é não fiscal; o sistema não processa pagamentos online nem possui integração comprovada com balanças ou ESC/POS. A impressão usa o recurso disponível no sistema operacional.
 - CPF/CNPJ do consumidor é opcional. A interface verifica se o documento tem 11 ou 14 dígitos; não verifica dígitos de controle nem consulta bases cadastrais externas.
 - Registros legados podem não possuir identificação de operador ou dados históricos dos produtos; as migrations não inventam essas informações.
-- A versão publicada é desktop. Uma eventual versão web ou móvel exigirá implementação e validação próprias.
+- A versão publicada v1.0.0 é desktop. A versão web em desenvolvimento (0.2.0) tem autenticação, catálogo, abertura de caixa e carrinho, mas ainda não finaliza vendas.
 - Antes do uso operacional, valide as migrations, instalação, impressão, concorrência, restauração de backup, proteção de dados e autenticação em ambiente controlado.
 
 ## Autor
@@ -405,6 +405,6 @@ Consulte o texto integral em [LICENSE](LICENSE). As dependências e os component
 
 ## Desenvolvimento da versão web
 
-A primeira etapa do Nexo PDV Web está disponível nesta branch, com API REST, autenticação por sessão HTTP e catálogo React integrado ao PostgreSQL local. O Nexo PDV desktop continua sendo o modo padrão. A operação de vendas web ainda está em desenvolvimento.
+O Nexo PDV Web 0.2.0 está disponível nesta branch, com API REST, autenticação por sessão HTTP, catálogo, abertura de caixa e carrinho React integrado ao PostgreSQL local. O desktop continua sendo o modo padrão. A abertura do turno é persistida; o carrinho é um rascunho por sessão, sem finalizar vendas, processar pagamentos ou baixar estoque.
 
-- [Guia de configuração, endpoints e homologação da versão web](docs/WEB.md)
+- [Guia de configuração, endpoints e homologação da versão web](Docs/WEB.md)
