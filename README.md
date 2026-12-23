@@ -323,45 +323,51 @@ O executável incorpora `assets/NexoPDV.ico` usando `jpackage --icon`. O ícone 
 
 ## Demonstração Visual
 
-As capturas abaixo são da versão demonstrativa anterior à revisão final. A conferência física do caixa foi acrescentada posteriormente.
+As capturas abaixo mostram o Nexo PDV desktop em uma versão demonstrativa anterior à revisão final da v1.0.0. Os valores e os turnos citados nas legendas correspondem aos exemplos exibidos nas imagens. A conferência do dinheiro físico e o registro de divergências foram acrescentados posteriormente e não aparecem nestes prints.
 
-### Tela Principal do PDV
+### 1. Tela principal — caixa livre
 
-Frente de caixa ágil com leitura de código de barras, multiplicação (`3*codigo`), resumo do último item e atalhos de teclado.
+Caixa disponível para iniciar uma venda, com campo de leitura de código de barras ou quantidade × código, lista de itens vazia, subtotal de R$ 0,00 e atalhos de operação.
 
-![Tela Principal do PDV](Docs/Capturar_1.PNG)
+![Tela principal do PDV com caixa livre e subtotal zerado](Docs/Capturar_1.PNG)
 
-### Tela de Venda em Andamento
+### 2. Venda em andamento
 
-Registro de itens no cupom com cálculo automático do subtotal e identificação do produto.
+Registro de quatro produtos (leite, arroz, café e açúcar), com código, quantidade, preço unitário, subtotal por item e subtotal da venda de **R$ 53,68**.
 
-![Tela de Venda em Andamento](Docs/Capturar_2.PNG)
+![Venda em andamento com quatro produtos e subtotal de R$ 53,68](Docs/Capturar_2.PNG)
 
-### Comprovante de Venda
+### 3. Venda concluída — comprovante não fiscal
 
-Pré-visualização do cupom não fiscal logo após a conclusão da venda.
+Pré-visualização do comprovante da venda nº 16, após a finalização da compra de quatro produtos. O total foi de **R$ 53,68**, com pagamento em dinheiro de **R$ 100,00** e troco de **R$ 46,32**. A tela permite salvar o documento em TXT ou imprimir.
 
-![Comprovante de Venda](Docs/Capturar_3.PNG)
+![Comprovante não fiscal da venda nº 16 com total de R$ 53,68 e troco de R$ 46,32](Docs/Capturar_3.PNG)
 
-### Comprovante de Venda (Visão Alternativa)
+### 4. Exemplo do comprovante não fiscal
 
-Segundo exemplo de venda concluída, com pagamento em dinheiro e cálculo de troco.
+Visualização do documento da mesma compra de quatro produtos, sem a interface do PDV. O comprovante é explicitamente identificado como **sem validade fiscal**.
 
-![Segundo exemplo de comprovante não fiscal](Docs/comprovante-venda-2.webp)
+![Documento não fiscal de quatro produtos, total de R$ 53,68 e troco de R$ 46,32](Docs/exemplo-cupom.png)
 
-### Fechamento de Caixa (`F10`)
+- [Visualizar exemplo de comprovante não fiscal em PDF](Docs/Cupom_fiscal.pdf)
 
-Estado de caixa fechado e resumo completo do turno com fundo inicial, vendas em dinheiro, suprimentos, sangrias e saldo previsto, com opções para salvar em TXT ou imprimir. A revisão final também registra o valor efetivamente contado e a diferença.
+### 5. Segundo exemplo de venda concluída
 
-![Fechamento de Caixa](Docs/fechamento-caixa.webp)
+Comprovante não fiscal da venda nº 18, com dois cafés de R$ 18,50 cada, total de **R$ 37,00**, pagamento em dinheiro de **R$ 50,00** e troco de **R$ 13,00**.
 
-![Resumo do Fechamento de Caixa](Docs/resumo-fechamento-caixa.png)
+![Comprovante não fiscal da venda nº 18 com dois cafés e troco de R$ 13,00](Docs/comprovante-venda-2.webp)
 
-### Exemplo de Cupom Não Fiscal
+### 6. Fechamento de caixa — turno nº 002 (`F10`)
 
-![Exemplo de Cupom Não Fiscal](Docs/exemplo-cupom.png)
+Tela do PDV com status **CAIXA FECHADO** e pré-visualização do fechamento: fundo inicial de R$ 500,00, uma venda concluída de R$ 37,00, sem suprimentos ou sangrias e saldo final de **R$ 537,00**. O documento pode ser salvo em TXT ou impresso.
 
-- [Visualizar exemplo de cupom em PDF](Docs/Cupom_fiscal.pdf)
+![Caixa fechado e resumo do turno nº 002 com saldo final de R$ 537,00](Docs/fechamento-caixa.webp)
+
+### 7. Resumo de fechamento — turno nº 001
+
+Outro exemplo de fechamento, referente a um turno diferente: fundo inicial de R$ 5,00, três vendas concluídas no total de R$ 150,76, sem suprimentos ou sangrias e saldo final de **R$ 155,76**.
+
+![Resumo do turno nº 001 com três vendas e saldo final de R$ 155,76](Docs/resumo-fechamento-caixa.png)
 
 ## Limitações e Evolução
 
