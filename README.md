@@ -402,3 +402,9 @@ Copyright (c) 2026 Robedson Saint Phard.
 A licença permite usar, copiar, modificar, distribuir, sublicenciar e comercializar o software, inclusive para fins comerciais, desde que o aviso de direitos autorais e o texto da licença sejam mantidos nas cópias ou em partes substanciais do software. O software é fornecido sem garantias, nos termos da licença.
 
 Consulte o texto integral em [LICENSE](LICENSE). As dependências e os componentes de terceiros permanecem sujeitos às respectivas licenças.
+
+## Desenvolvimento da versão web
+
+A primeira etapa do Nexo PDV Web está disponível nesta branch, com API REST, autenticação por sessão HTTP e catálogo React integrado ao PostgreSQL local. O Nexo PDV desktop continua sendo o modo padrão. A operação de vendas web ainda está em desenvolvimento.
+
+- [Guia de configuração, endpoints e homologação da versão web](docs/WEB.md)

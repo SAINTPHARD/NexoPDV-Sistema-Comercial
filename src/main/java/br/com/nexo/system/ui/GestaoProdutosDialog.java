@@ -35,6 +35,7 @@ import javafx.scene.layout.GridPane;
 
 /** Cadastro, edição e reposição de produtos. */
 @Component
+@org.springframework.context.annotation.Profile("!web")
 public class GestaoProdutosDialog {
     private final ProdutoRepository produtoRepository;
     private final ProdutoService produtoService;

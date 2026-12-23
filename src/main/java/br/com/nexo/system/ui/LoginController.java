@@ -16,6 +16,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
 @Component
+@org.springframework.context.annotation.Profile("!web")
 @org.springframework.context.annotation.Scope("prototype")
 public class LoginController {
     private final AuthService authService;

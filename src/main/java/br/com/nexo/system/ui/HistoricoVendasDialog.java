@@ -30,6 +30,7 @@ import javafx.scene.layout.VBox;
 
 /** Apresenta histórico sem carregar a lógica de vendas no controlador principal. */
 @Component
+@org.springframework.context.annotation.Profile("!web")
 public class HistoricoVendasDialog {
     private final VendaService vendaService;
     private final NumberFormat moedaFormat = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"));

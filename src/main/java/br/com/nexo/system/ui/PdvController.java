@@ -68,6 +68,7 @@ import javafx.util.Duration;
  * Gerenciado pelo Spring (@Component) para permitir injeção de repositórios e serviços.
  */
 @Component
+@org.springframework.context.annotation.Profile("!web")
 @org.springframework.context.annotation.Scope("prototype")
 public class PdvController {
 
