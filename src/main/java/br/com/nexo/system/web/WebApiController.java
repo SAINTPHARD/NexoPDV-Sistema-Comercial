@@ -6,6 +6,7 @@ import br.com.nexo.system.repository.ProdutoRepository;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -41,21 +42,44 @@ public class WebApiController {
     }
 
     @GetMapping("/produtos")
-    public List<ProdutoDto> produtos(Principal principal, @RequestParam(name = "q", defaultValue = "") String q) {
-        validarSessao(principal);
+    public List<ProdutoDto> produtos(Principal principal,
+                                     @RequestParam(name = "q", defaultValue = "") String q,
+                                     @RequestParam(name = "status", defaultValue = "ATIVOS") String status) {
+        Usuario usuario = validarSessao(principal);
+        String filtro = usuario != null && "ADMIN".equalsIgnoreCase(usuario.getPerfil())
+                ? status.strip().toUpperCase(Locale.ROOT) : "ATIVOS";
+        if (!List.of("ATIVOS", "INATIVOS", "TODOS").contains(filtro)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtro de status inv\u00e1lido.");
+        }
         String busca = q.strip();
         if (busca.length() > 150) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Busca muito longa.");
         }
         // Prioriza um código de barras exato antes da busca parcial limitada a 50.
         if (!busca.isEmpty()) {
-            var exato = produtos.findByCodigoBarrasAndAtivoTrue(busca);
+            var exato = switch (filtro) {
+                case "INATIVOS" -> produtos.findByCodigoBarras(busca).filter(p -> !Boolean.TRUE.equals(p.getAtivo()));
+                case "TODOS" -> produtos.findByCodigoBarras(busca);
+                default -> produtos.findByCodigoBarrasAndAtivoTrue(busca);
+            };
             if (exato.isPresent()) return List.of(ProdutoDto.de(exato.get()));
         }
-        List<Produto> encontrados = busca.isEmpty()
-                ? produtos.findTop50ByAtivoTrueOrderByDescricaoAsc()
-                : produtos.findTop50ByAtivoTrueAndDescricaoContainingIgnoreCaseOrAtivoTrueAndCodigoBarrasContainingOrderByDescricaoAsc(busca, busca);
+        List<Produto> encontrados = switch (filtro) {
+            case "INATIVOS" -> busca.isEmpty()
+                    ? produtos.findTop100ByAtivoFalseOrderByDescricaoAsc()
+                    : produtos.findTop100ByAtivoFalseAndDescricaoContainingIgnoreCaseOrAtivoFalseAndCodigoBarrasContainingOrderByDescricaoAsc(busca, busca);
+            case "TODOS" -> busca.isEmpty()
+                    ? produtos.findTop100ByOrderByDescricaoAsc()
+                    : produtos.findTop100ByDescricaoContainingIgnoreCaseOrCodigoBarrasContainingOrderByDescricaoAsc(busca, busca);
+            default -> busca.isEmpty()
+                    ? produtos.findTop50ByAtivoTrueOrderByDescricaoAsc()
+                    : produtos.findTop50ByAtivoTrueAndDescricaoContainingIgnoreCaseOrAtivoTrueAndCodigoBarrasContainingOrderByDescricaoAsc(busca, busca);
+        };
         return encontrados.stream().map(ProdutoDto::de).toList();
+    }
+
+    public List<ProdutoDto> produtos(Principal principal, String q) {
+        return produtos(principal, q, "ATIVOS");
     }
 
     private Usuario validarSessao(Principal principal) {
@@ -69,10 +93,10 @@ public class WebApiController {
     public record CsrfDto(String headerName, String token) {}
     public record UsuarioDto(Long id, String nome, String login, String perfil) {}
     public record ProdutoDto(Long id, String codigoBarras, String descricao,
-                             BigDecimal precoVenda, BigDecimal estoqueAtual, boolean pesavel) {
+                             BigDecimal precoVenda, BigDecimal estoqueAtual, boolean pesavel, boolean ativo) {
         static ProdutoDto de(Produto p) {
             return new ProdutoDto(p.getId(), p.getCodigoBarras(), p.getDescricao(), p.getPrecoVenda(),
-                    p.getEstoqueAtual(), Boolean.TRUE.equals(p.getPesavel()));
+                    p.getEstoqueAtual(), Boolean.TRUE.equals(p.getPesavel()), Boolean.TRUE.equals(p.getAtivo()));
         }
     }
 }

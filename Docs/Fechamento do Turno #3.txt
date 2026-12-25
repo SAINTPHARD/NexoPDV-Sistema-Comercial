@@ -1,0 +1,40 @@
+Para testar o ciclo completo de **fechamento do Turno #3** e **abertura de um novo caixa** no Nexo PDV web (`[http://127.0.0.1:5173](http://127.0.0.1:5173)`), siga esta sequência:
+
+1. **Conferir o resumo antes de fechar**
+* Acesse **Gestão do caixa** no menu lateral (ou pelo botão **Gestão do caixa** na própria **Frente de caixa**).
+* Anote os valores do **Turno #3**: **fundo inicial** (`R$ 100,00`), **total de vendas em dinheiro**, **outras formas de pagamento** (PIX/Cartão) e o **saldo esperado em gaveta**.
+* *Verificação:* Os valores batem com as vendas que você acabou de realizar e conferiu no **Histórico de vendas**.
+
+
+2. **Encerrar o Turno #3**
+* Na tela de **Gestão do caixa**, acione a opção de **Fechar caixa**.
+* Informe o **valor contado em dinheiro** (dica: teste primeiro com o **valor exato** do saldo esperado para validar diferença `R$ 0,00`; se quiser testar quebra de caixa depois, informe um valor maior ou menor em outro turno).
+* Confirme o fechamento.
+* *Verificação:* O status do **Turno #3** muda para **Fechado**, e o resumo final exibe o valor esperado, o valor contado e a diferença (`R$ 0,00`).
+
+
+3. **Confirmar persistência e bloqueio na Frente de caixa**
+* Pressione **`F5`** no navegador e volte para a **Frente de caixa**.
+* *Verificação:* O turno continua fechado (não reabriu sozinho) e a **Frente de caixa** deve impedir o registro de novas vendas enquanto não houver um caixa aberto.
+
+
+4. **Abrir um novo caixa (Turno #4)**
+* Volte em **Gestão do caixa**, clique em **Abrir caixa**, informe um novo **fundo de troco inicial** (ex.: `R$ 150,00`) e confirme.
+* Dê **`F5`** e volte para a **Frente de caixa**.
+* *Verificação:* O banner superior agora exibe **Caixa aberto — Turno #4** com **Fundo inicial R$ 150,00**, liberando novamente a leitura de código de barras e a adição de itens ao carrinho.
+
+
+
+======================================================================================================
+
+**Turno #3** — Aberto em 20/12/2026 às 21:27 (Operador Caixa 01)
+
+* **Fundo inicial:** R$ 100,00
+* **Vendas concluídas:** R$ 25,49 (2 vendas)
+* **Dinheiro:** R$ 25,49
+* **PIX / Débito / Crédito:** R$ 0,00
+
+
+* **Suprimentos (entradas):** R$ 0,00
+* **Sangrias (retiradas):** R$ 0,00
+* **Saldo esperado em dinheiro:** **R$ 125,49** *(Fundo + Dinheiro + Suprimentos − Sangrias)*

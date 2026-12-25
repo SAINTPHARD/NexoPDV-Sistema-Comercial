@@ -68,6 +68,7 @@ public class SystemApplication extends Application {
             }
             mostrarConfiguracao(primaryStage, null);
         } catch (IOException erro) {
+            LOG.error("Não foi possível carregar a configuração local ou recuperar a senha protegida.", erro);
             mostrarConfiguracao(primaryStage, "A configuração ou senha salva não pôde ser recuperada. Confira os dados.");
         }
     }
@@ -156,12 +157,16 @@ public class SystemApplication extends Application {
                 }
                 mostrarLogin(stage);
             } catch (Exception erro) {
+                LOG.error("Falha após a inicialização do contexto Spring, ao validar contas ou abrir o login.", erro);
                 encerrarContexto();
                 falha(stage, escolha, "Não foi possível concluir a inicialização. Confira a configuração e as contas.");
             }
         }));
-        tarefa.setOnFailed(event -> falha(stage, escolha,
-                "Não foi possível iniciar o banco. Confira o PostgreSQL, a senha, as migrations e, se remoto, o certificado TLS."));
+        tarefa.setOnFailed(event -> {
+            LOG.error("Falha ao iniciar o contexto Spring.", tarefa.getException());
+            falha(stage, escolha,
+                    "Não foi possível iniciar o banco. Confira o PostgreSQL, a senha, as migrations e, se remoto, o certificado TLS.");
+        });
         Thread worker = new Thread(tarefa, "nexo-inicializacao");
         worker.setDaemon(true);
         worker.start();

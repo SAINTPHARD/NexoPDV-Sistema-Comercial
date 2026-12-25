@@ -58,9 +58,58 @@ class WebSecurityHttpTest {
     }
 
     @Test void bloqueiaConsultaAnonimaELoginSemCsrf() throws Exception {
-        mvc.perform(get("/api/v1/produtos")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/produtos"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Unauthorized"))
+                .andExpect(jsonPath("$.message").isNotEmpty());
         mvc.perform(post("/api/v1/login").param("username", "caixa").param("password", "senha-teste-http"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test void credenciaisInvalidasUsamErroJsonSemDesafioBasic() throws Exception {
+        var csrf = mvc.perform(get("/api/v1/csrf")).andReturn();
+        MockHttpSession sessao = (MockHttpSession) csrf.getRequest().getSession(false);
+        String header = JsonPath.read(csrf.getResponse().getContentAsString(), "$.headerName");
+        String token = JsonPath.read(csrf.getResponse().getContentAsString(), "$.token");
+
+        mvc.perform(post("/api/v1/login").session(sessao).header(header, token)
+                        .param("username", "caixa").param("password", "incorreta"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test void formularioAutenticaAdminEOperadorComAmesmaConfiguracao() throws Exception {
+        Usuario admin = new Usuario();
+        admin.setId(2L);
+        admin.setLogin("admin");
+        admin.setNome("Admin de teste");
+        admin.setPerfil("ADMIN");
+        admin.definirSenha("senha-admin-teste", encoder);
+        when(usuarios.findByLoginIgnoreCaseAndAtivoTrue("admin")).thenReturn(Optional.of(admin));
+
+        MockHttpSession operador = loginValido("caixa", "senha-teste-http");
+        mvc.perform(get("/api/v1/me").session(operador))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.perfil").value("OPERADOR"));
+
+        MockHttpSession sessaoAdmin = loginValido("admin", "senha-admin-teste");
+        mvc.perform(get("/api/v1/me").session(sessaoAdmin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.perfil").value("ADMIN"));
+    }
+
+    private MockHttpSession loginValido(String login, String senha) throws Exception {
+        var csrf = mvc.perform(get("/api/v1/csrf")).andReturn();
+        MockHttpSession sessao = (MockHttpSession) csrf.getRequest().getSession(false);
+        String header = JsonPath.read(csrf.getResponse().getContentAsString(), "$.headerName");
+        String token = JsonPath.read(csrf.getResponse().getContentAsString(), "$.token");
+        var resultado = mvc.perform(post("/api/v1/login").session(sessao).header(header, token)
+                        .param("username", login).param("password", senha))
+                .andExpect(status().isNoContent()).andReturn();
+        return (MockHttpSession) resultado.getRequest().getSession(false);
     }
 
     @Test void loginConsultaELogoutComTokenReal() throws Exception {

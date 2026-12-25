@@ -4,11 +4,13 @@ import br.com.nexo.system.domain.*;
 import br.com.nexo.system.dto.ItemCupomRow;
 import br.com.nexo.system.dto.FinalizacaoVenda;
 import br.com.nexo.system.dto.VendaConfirmada;
+import br.com.nexo.system.dto.VendaHistoricoDto;
 import br.com.nexo.system.repository.CaixaRepository;
 import br.com.nexo.system.repository.ProdutoRepository;
 import br.com.nexo.system.repository.VendaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +40,26 @@ public class VendaService {
     public List<Venda> listarUltimasVendas() {
         var ids = vendaRepository.findIdsUltimasVendas(PageRequest.of(0, 50));
         return ids.isEmpty() ? List.of() : vendaRepository.findVendasComItens(ids);
+    }
+
+    /** Histórico limitado, filtrado no banco e opcionalmente restrito ao operador autenticado. */
+    @Transactional(readOnly = true)
+    public List<VendaHistoricoDto> listarHistoricoWeb(Long vendaId, LocalDate inicio, LocalDate fim, Long operadorId) {
+        if (vendaId != null && vendaId <= 0) {
+            throw new IllegalArgumentException("O identificador da venda deve ser positivo.");
+        }
+        if (inicio != null && fim != null && inicio.isAfter(fim)) {
+            throw new IllegalArgumentException("A data inicial não pode ser posterior à data final.");
+        }
+        if (LocalDate.MAX.equals(fim)) {
+            throw new IllegalArgumentException("A data final está fora do intervalo permitido.");
+        }
+        LocalDateTime inicioInclusivo = inicio == null ? null : inicio.atStartOfDay();
+        LocalDateTime fimExclusivo = fim == null ? null : fim.plusDays(1).atStartOfDay();
+        var ids = vendaRepository.findIdsHistoricoWeb(vendaId, inicioInclusivo, fimExclusivo,
+                operadorId, PageRequest.of(0, 50));
+        return ids.isEmpty() ? List.of() : vendaRepository.findVendasComItens(ids).stream()
+                .map(VendaHistoricoDto::de).toList();
     }
 
     @Transactional

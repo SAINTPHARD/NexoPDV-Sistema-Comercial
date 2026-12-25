@@ -6,11 +6,14 @@ import br.com.nexo.system.dto.FinalizacaoVenda;
 import br.com.nexo.system.dto.MovimentoCaixaDto;
 import br.com.nexo.system.dto.ResumoTurnoDto;
 import br.com.nexo.system.dto.VendaConfirmada;
+import br.com.nexo.system.dto.VendaHistoricoDto;
 import br.com.nexo.system.service.CaixaService;
 import br.com.nexo.system.service.VendaService;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -124,6 +127,16 @@ public class WebOperacaoController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
+    @GetMapping("/vendas")
+    public List<VendaHistoricoDto> historicoVendas(Principal principal,
+            @RequestParam(required = false) Long vendaId,
+            @RequestParam(required = false) LocalDate inicio,
+            @RequestParam(required = false) LocalDate fim) {
+        Usuario solicitante = usuario(principal);
+        Long operadorId = "ADMIN".equalsIgnoreCase(solicitante.getPerfil()) ? null : solicitante.getId();
+        return vendas.listarHistoricoWeb(vendaId, inicio, fim, operadorId);
+    }
+
     private Usuario usuario(Principal principal) {
         try {
             return usuarios.contaAtiva(principal == null ? null : principal.getName());
@@ -132,25 +145,12 @@ public class WebOperacaoController {
         }
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErroDto invalido(IllegalArgumentException erro) {
-        return new ErroDto(erro.getMessage());
-    }
-
-    @ExceptionHandler(IllegalStateException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public ErroDto conflito(IllegalStateException erro) {
-        return new ErroDto(erro.getMessage());
-    }
-
     public record MovimentoDto(UUID chave, String tipo, String valor, String observacao) {}
     public record FechamentoDto(UUID chave, String versao, String valorContado) {}
     public record AberturaDto(String valorInicial) {}
     public record AdicaoDto(Long caixaId, Long versao, Long produtoId, String quantidade, String entrada) {}
     public record PagamentoDto(UUID chave, Long caixaId, Long versao, String formaPagamento,
                               String valorPago, Boolean recebimentoConfirmado) {}
-    public record ErroDto(String message) {}
     public record CaixaDto(Long id, String status, BigDecimal valorInicial, LocalDateTime dataAbertura,
                            Long operadorAberturaId) {
         static CaixaDto de(Caixa c) {

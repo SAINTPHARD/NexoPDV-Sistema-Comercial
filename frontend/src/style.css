@@ -144,3 +144,52 @@
   .extrato-caixa td:nth-child(4):before{content:"Operador "}
   .extrato-caixa td:nth-child(5){grid-column:2;grid-row:1;font-size:16px}
 }
+
+/* Cadastro, edição e reposição do catálogo para administradores */
+.gestao-produtos{display:grid;gap:18px;margin-top:18px}
+.gestao-produtos-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:18px;align-items:start}
+.painel-lista-produtos,.painel-form-produto{min-width:0;overflow:hidden}
+.busca-admin-produtos{padding-top:0}
+.filtros-status-produtos{display:flex;gap:8px;flex-wrap:wrap;padding:0 26px 16px}
+.filtros-status-produtos button{padding:9px 13px}
+.tabela-admin-produtos{min-width:650px}
+.acoes-produto{display:flex;gap:7px;justify-content:flex-end}
+.acoes-produto button{padding:8px 11px}
+.campos-produto-duplos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.campos-produto-duplos>div{display:grid;gap:8px;min-width:0}
+.acoes-form-produto{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px}
+@media(max-width:1050px){.gestao-produtos-grid{grid-template-columns:1fr}}
+@media(max-width:550px){.gestao-produtos{gap:14px}.gestao-produtos-grid{gap:14px}.gestao-produtos .gestao-topo{align-items:stretch}.gestao-produtos .gestao-topo button{width:100%}.busca-admin-produtos{padding:8px 16px 20px}.busca-admin-produtos input{flex:1 1 100%}.filtros-status-produtos{padding:0 16px 14px}.filtros-status-produtos button{flex:1}.tabela-admin-produtos{min-width:610px}.acoes-form-produto button{flex:1}.campos-produto-duplos{grid-template-columns:1fr}}
+
+.historico-vendas{display:grid;gap:18px;margin-top:18px}
+.filtros-historico{display:grid;grid-template-columns:repeat(3,minmax(140px,1fr)) auto;align-items:end;gap:12px;padding:20px 24px 0}
+.filtros-historico>div{display:grid;gap:7px;min-width:0}.filtros-historico label{font-size:13px;font-weight:650}
+.acoes-filtro-historico{display:flex!important;gap:8px!important}.historico-vendas .resumo{padding-top:15px}
+.historico-grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.tabela-historico{min-width:700px}.detalhes-historico{min-width:0}
+.resumo-pagamento-historico{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 24px 18px}
+.resumo-pagamento-historico span{display:grid;gap:5px;color:var(--muted);font-size:12px}.resumo-pagamento-historico strong{color:#18333e;font-size:14px}
+.tabela-itens-historico{min-width:620px}
+@media(min-width:1300px){.historico-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}}
+@media(max-width:850px){.filtros-historico{grid-template-columns:1fr 1fr;padding:18px 16px 0}.acoes-filtro-historico{grid-column:1/-1}.resumo-pagamento-historico{padding-left:16px;padding-right:16px}}
+@media(max-width:550px){.historico-vendas{gap:14px}.filtros-historico{grid-template-columns:1fr}.acoes-filtro-historico{grid-column:auto}.acoes-filtro-historico button{flex:1}.resumo-pagamento-historico{grid-template-columns:1fr 1fr}.tabela-historico{min-width:660px}}
+@media(max-width:850px){.sidebar{flex-wrap:wrap;justify-content:flex-start;gap:8px 14px}.sidebar-grupo{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.sidebar-grupo .sobrelinha{display:none}.sidebar .nav-item{margin-top:0;padding:8px 9px;font-size:12px}}
+.relatorios-web{display:grid;gap:18px;margin-top:18px}
+.kpis-relatorio{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+.kpi-relatorio{display:grid;gap:7px;padding:18px;min-width:0}
+.kpi-relatorio>span{font-size:13px;color:var(--muted)}.kpi-relatorio>strong{font-size:clamp(19px,2vw,26px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.kpi-relatorio>small{font-size:12px;color:var(--muted)}
+.relatorios-tabelas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media(max-width:850px){.relatorios-tabelas{grid-template-columns:1fr}}
+@media(max-width:550px){.relatorios-web{gap:14px}.kpis-relatorio{grid-template-columns:1fr 1fr;gap:9px}.kpi-relatorio{padding:14px}.relatorios-tabelas{gap:14px}}
+
+.usuario{flex-wrap:wrap;justify-content:flex-end}
+.status-rede{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}
+.status-rede>span{width:8px;height:8px;border-radius:50%;background:#23806f}
+.status-rede.status-offline>span{background:#b84b3b}
+.status-rede button{padding:7px 9px;font-size:12px}
+.aviso-offline,.catalogo-aviso-offline{border:1px solid #ead7a8;background:#fff9e8;color:#644f1e;border-radius:8px;padding:10px 13px;font-size:13px}
+.catalogo-aviso-offline{margin:0 26px 12px}
+@media(max-width:850px){.topo{align-items:flex-start}.usuario{gap:8px}.status-rede{flex-basis:100%;justify-content:flex-end;order:2}}
+@media(max-width:550px){.topo{flex-direction:column}.usuario{width:100%;justify-content:flex-start}.status-rede{justify-content:flex-start;order:0;width:100%;flex-wrap:wrap}.catalogo-aviso-offline{margin-left:16px;margin-right:16px}}
+.fila-offline{margin-top:16px}.fila-offline ul{list-style:none;padding:0 24px 18px;margin:0;display:grid;gap:9px}.fila-offline li{display:grid;gap:4px;padding:12px;border:1px solid #ead7a8;border-radius:8px;background:#fffdf7;font-size:13px}.fila-offline li span,.fila-offline li small{color:var(--muted);overflow-wrap:anywhere}.fila-offline li p{margin:4px 0 0;color:#77501b}
+@media(max-width:550px){.fila-offline ul{padding-left:16px;padding-right:16px}}

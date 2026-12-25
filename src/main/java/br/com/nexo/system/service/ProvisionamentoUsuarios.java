@@ -35,10 +35,15 @@ public class ProvisionamentoUsuarios implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        boolean iguais = senhaForte(senhaAdmin) && senhaAdmin.equals(senhaOperador);
-        if (iguais) LOG.warn("As duas contas iniciais devem usar senhas distintas.");
-        configurar("admin", iguais ? "" : senhaAdmin, "NEXO_ADMIN_INITIAL_PASSWORD");
-        configurar("caixa", iguais ? "" : senhaOperador, "NEXO_OPERATOR_INITIAL_PASSWORD");
+        try {
+            boolean iguais = senhaForte(senhaAdmin) && senhaAdmin.equals(senhaOperador);
+            if (iguais) LOG.warn("As duas contas iniciais devem usar senhas distintas.");
+            configurar("admin", iguais ? "" : senhaAdmin, "NEXO_ADMIN_INITIAL_PASSWORD");
+            configurar("caixa", iguais ? "" : senhaOperador, "NEXO_OPERATOR_INITIAL_PASSWORD");
+        } catch (RuntimeException erro) {
+            LOG.error("Falha ao validar ou provisionar as contas iniciais no banco.", erro);
+            throw erro;
+        }
     }
 
     /** Após o Flyway e o runner, o assistente pode identificar somente contas iniciais pendentes. */

@@ -46,11 +46,11 @@ export function PainelPagamento({ carrinho, ocupado, disponivel, fechar, finaliz
   </form>
 }
 
-export function ResumoVenda({ venda, fechar, ocupado }) {
+export function ResumoVenda({ venda, fechar, ocupado, bloqueada = false }) {
   return <section className="painel venda-confirmada" aria-label="Venda registrada" aria-live="polite">
     <div className="venda-confirmada-topo"><div><h2>{venda.status === 'CONCLUIDA' ? 'Venda registrada' : 'Registro localizado'} · #{venda.id}</h2>
       <p>{venda.formaPagamento} · Turno #{venda.caixaId} · {venda.operadorNome}</p></div>
-      <button className="principal" onClick={fechar} disabled={ocupado}>Nova venda</button>
+      <button className="principal" onClick={fechar} disabled={ocupado || bloqueada}>{bloqueada ? 'Reconciliação necessária' : 'Nova venda'}</button>
     </div>
     <div className="resumo-pagamento">
       <div><span>Total registrado</span><strong>{moeda(venda.valorTotal)}</strong></div>

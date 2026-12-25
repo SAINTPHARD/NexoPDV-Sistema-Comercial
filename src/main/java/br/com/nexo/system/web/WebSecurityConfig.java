@@ -4,21 +4,23 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.web.util.HttpSessionMutexListener;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.web.util.HttpSessionMutexListener;
 
 @Configuration
 @EnableWebSecurity
 @Profile("web")
 public class WebSecurityConfig {
+
     /** Fornece um mutex estável para inicialização concorrente de beans com escopo de sessão. */
     @Bean
     ServletListenerRegistrationBean<HttpSessionMutexListener> mutexSessao() {
@@ -28,31 +30,81 @@ public class WebSecurityConfig {
     @Bean
     SecurityFilterChain nexoWebSecurity(HttpSecurity http, WebUsuarioDetailsService usuarios,
                                         PasswordEncoder encoder) throws Exception {
+        // Provedor de autenticação baseado no banco de dados (via WebUsuarioDetailsService + BCrypt/PasswordEncoder)
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(usuarios);
         provider.setPasswordEncoder(encoder);
 
         http.authenticationProvider(provider)
+                // Desabilita HTTP Basic para evitar o pop-up nativo do navegador ao retornar 401
+                .httpBasic(AbstractHttpConfigurer::disable)
+                // Mantém proteção CSRF baseada na sessão HTTP (o frontend obtém o token em GET /api/v1/csrf)
                 .csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
+                // Regras de autorização por rota e perfil (ADMIN / OPERADOR)
                 .authorizeHttpRequests(auth -> auth
+                        // Libera despacho interno de erro do servlet
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Recursos públicos da SPA e endpoint inicial para obter o token CSRF
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/api/v1/csrf").permitAll()
+                        // Endpoint de login via formulário (JSON/form-urlencoded)
                         .requestMatchers(HttpMethod.POST, "/api/v1/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/produtos", "/api/v1/caixa", "/api/v1/caixa/resumo", "/api/v1/caixa/*/resumo", "/api/v1/carrinho", "/api/v1/vendas/finalizacao/*").hasAnyRole("ADMIN", "OPERADOR")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/caixa/abertura", "/api/v1/caixa/*/movimentacoes", "/api/v1/caixa/*/fechamento", "/api/v1/carrinho/itens", "/api/v1/vendas/finalizacao").hasAnyRole("ADMIN", "OPERADOR")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/carrinho", "/api/v1/carrinho/itens/*").hasAnyRole("ADMIN", "OPERADOR")
+                        // Leitura operacional permitida para ADMIN e OPERADOR
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/me",
+                                "/api/v1/produtos",
+                                "/api/v1/caixa",
+                                "/api/v1/caixa/resumo",
+                                "/api/v1/caixa/*/resumo",
+                                "/api/v1/carrinho",
+                                "/api/v1/vendas",
+                                "/api/v1/vendas/finalizacao/*",
+                                "/api/v1/relatorios/vendas-caixa").hasAnyRole("ADMIN", "OPERADOR")
+                        // Operações de caixa, carrinho e finalização de venda permitidas para ADMIN e OPERADOR
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/caixa/abertura",
+                                "/api/v1/caixa/*/movimentacoes",
+                                "/api/v1/caixa/*/fechamento",
+                                "/api/v1/carrinho/itens",
+                                "/api/v1/vendas/finalizacao").hasAnyRole("ADMIN", "OPERADOR")
+                        // Gestão administrativa de produtos restrita a ADMIN
+                        .requestMatchers(HttpMethod.POST, "/api/v1/produtos").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/produtos/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/produtos/*/estoque").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/produtos/*/status").hasRole("ADMIN")
+                        // Limpeza e remoção de itens do carrinho permitidas para ADMIN e OPERADOR
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/carrinho", "/api/v1/carrinho/itens/*")
+                                .hasAnyRole("ADMIN", "OPERADOR")
+                        // Qualquer outra rota não mapeada é negada por padrão
                         .anyRequest().denyAll())
+                // Autenticação via formulário tratada pela SPA React (sem redirecionamento HTML)
                 .formLogin(form -> form
                         .loginPage("/")
                         .loginProcessingUrl("/api/v1/login")
                         .successHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT))
-                        .failureHandler((req, res, erro) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
-                .logout(logout -> logout.logoutUrl("/api/v1/logout")
-                        .invalidateHttpSession(true).deleteCookies("JSESSIONID")
+                        .failureHandler((req, res, erro) -> {
+                            // Garante ausência de WWW-Authenticate para o navegador não abrir diálogo nativo
+                            res.setHeader("WWW-Authenticate", null);
+                            ApiErrorResponse.write(res,
+                                    HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "Credenciais inválidas.");
+                        }))
+                // Logout encerrando a sessão HTTP e removendo o cookie JSESSIONID
+                .logout(logout -> logout
+                        .logoutUrl("/api/v1/logout")
+                        .invalidateHttpSession(true)
+                        .deleteCookies("JSESSIONID")
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT)))
+                // Evita salvar requisições de API na sessão para redirecionamento pós-login
                 .requestCache(cache -> cache.disable())
+                // Respostas de erro padronizadas em JSON (ApiErrorResponse)
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((req, res, erro) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED))
-                        .accessDeniedHandler((req, res, erro) -> res.sendError(HttpServletResponse.SC_FORBIDDEN)));
+                        .authenticationEntryPoint((req, res, erro) -> {
+                            // Garante ausência de WWW-Authenticate em qualquer 401 da API
+                            res.setHeader("WWW-Authenticate", null);
+                            ApiErrorResponse.write(res,
+                                    HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "Autenticação necessária.");
+                        })
+                        .accessDeniedHandler((req, res, erro) -> ApiErrorResponse.write(res,
+                                HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Acesso negado ou token CSRF inválido.")));
+
         return http.build();
     }
 }

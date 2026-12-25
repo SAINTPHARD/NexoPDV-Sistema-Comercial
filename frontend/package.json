@@ -13,8 +13,10 @@
     "test": "node --test"
   },
   "dependencies": {
+    "dexie": "^4.4.7",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
     "vite": "^8.0.0"

@@ -1,10 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { api } from './api.js'
+import { api, falhaDeRede } from './api.js'
 import { moeda, quantidade, mensagemErro } from './format.js'
 import { PainelPagamento, ResumoVenda } from './PainelPagamento.jsx'
 import { PainelCaixa } from './PainelCaixa.jsx'
+import { PainelProdutos } from './PainelProdutos.jsx'
+import { PainelHistoricoVendas } from './PainelHistoricoVendas.jsx'
+import { PainelRelatorios } from './PainelRelatorios.jsx'
 import { lerOperacaoCaixa } from './caixa.js'
 import { lerTentativa, gravarTentativa, apagarTentativa, confirmacaoCorresponde } from './pagamento.js'
+import { buscarProdutosCache, listarVendasPendentes, guardarVendaPendente, removerVendaPendente, marcarVendaComErro } from './offline/db.js'
+import { EstadoLocalIncerto, estadoDaRespostaHttp } from './offline/sincronizador.js'
 
 export function Marca() {
   return <div className="marca"><span className="marca-icone" aria-hidden="true">N</span><div><strong>Nexo PDV</strong><small>Terminal web</small></div></div>
@@ -33,6 +38,15 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   const [vendaConfirmada, setVendaConfirmada] = useState(null)
   const [pendenciaCaixa, setPendenciaCaixa] = useState(() => lerOperacaoCaixa(usuario.id))
   const [gestao, setGestao] = useState(() => Boolean(lerOperacaoCaixa(usuario.id)))
+  const [produtosAdmin, setProdutosAdmin] = useState(false)
+  const [historicoVendas, setHistoricoVendas] = useState(false)
+  const [relatorios, setRelatorios] = useState(false)
+  const [online, setOnline] = useState(() => navigator.onLine)
+  const [vendasPendentes, setVendasPendentes] = useState(null)
+  const [filaOffline, setFilaOffline] = useState([])
+  const [sincronizando, setSincronizando] = useState(false)
+  const [mensagemOffline, setMensagemOffline] = useState('')
+  const [catalogoOffline, setCatalogoOffline] = useState(false)
   const emOperacao = useRef(false)
   const scanner = useRef(null)
   const focoScanner = useRef(false)
@@ -41,9 +55,11 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   const aberto = caixa?.status === 'ABERTO'
   const carrinhoDesatualizado = Boolean(carrinho?.itens.length && !carrinho?.turnoValido)
   const turnoOperavel = Boolean(aberto && !operacaoIndisponivel && carrinho?.turnoValido && caixa.id === carrinho.caixaAtualId)
-  const podeAdicionar = turnoOperavel && !tentativa && !vendaConfirmada && !pagamentoAberto && !gestao && !pendenciaCaixa
+  const podeAdicionar = turnoOperavel && vendasPendentes === 0 && !tentativa && !vendaConfirmada && !pagamentoAberto && !gestao && !produtosAdmin && !historicoVendas && !relatorios && !pendenciaCaixa
   const bloqueado = trabalhando || ocupado
   const itens = carrinho?.itens || []
+  const tentativaExigeReconciliação = filaOffline.some(venda => venda.chave === tentativa?.chave
+    && venda.status === 'ERRO' && [400, 409].includes(venda.httpStatus))
 
   async function carregarOperacao() {
     const turno = await api.caixa()
@@ -76,6 +92,58 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     finally { emOperacao.current = false; setTrabalhando(false) }
   }
 
+  async function atualizarQuantidadePendente() {
+    try {
+      const fila = await listarVendasPendentes(usuario.id)
+      setFilaOffline(fila)
+      setVendasPendentes(fila.length)
+      return true
+    } catch {
+      setVendasPendentes(null)
+      setMensagemOffline('Não foi possível ler a fila local. Não inicie outra cobrança; mantenha esta sessão e os dados do navegador até a fila poder ser verificada.')
+      return false
+    }
+  }
+
+  async function sincronizarAgora() {
+    if (!navigator.onLine || sincronizando) return
+    setSincronizando(true)
+    setMensagemOffline('')
+    try {
+      const resultado = await api.sincronizarVendasPendentes(usuario.id)
+      setOnline(true)
+      await atualizarQuantidadePendente()
+      if (resultado.aceitas) {
+        try { await carregarOperacao() } catch { /* A venda sincronizada permanece persistida no servidor. */ }
+      }
+      setMensagemOffline(resultado.erros.length
+        ? `${resultado.aceitas} venda(s) confirmada(s); ${resultado.erros.length} permanece(m) na fila para conferência. Não faça nova cobrança desses valores.`
+        : resultado.aceitas ? `${resultado.aceitas} venda(s) sincronizada(s) com o servidor.` : '')
+      if (resultado.erros.some(item => item.httpStatus === 401)) sessaoEncerrada()
+    } catch (falha) {
+      if (!(falha instanceof EstadoLocalIncerto)) setOnline(false)
+      await atualizarQuantidadePendente()
+      setMensagemOffline(falha instanceof EstadoLocalIncerto
+        ? 'O servidor pode ter confirmado a venda, mas o dispositivo não conseguiu atualizar a fila. Não repita pagamento nem remova os dados locais; tente sincronizar novamente para consultar a mesma chave.'
+        : 'Não foi possível confirmar a sincronização. A venda continua na fila com a mesma chave e payload; tente novamente sem cobrar o cliente outra vez.')
+    } finally {
+      setSincronizando(false)
+    }
+  }
+
+  useEffect(() => {
+    atualizarQuantidadePendente().then(disponivel => {
+      if (disponivel && navigator.onLine) sincronizarAgora()
+    })
+    const ficouOnline = () => { setOnline(true); sincronizarAgora() }
+    const ficouOffline = () => setOnline(false)
+    window.addEventListener('online', ficouOnline)
+    window.addEventListener('offline', ficouOffline)
+    return () => {
+      window.removeEventListener('online', ficouOnline)
+      window.removeEventListener('offline', ficouOffline)
+    }
+  }, [usuario.id])
   useEffect(() => {
     executar(async () => {
       await carregarOperacao()
@@ -92,25 +160,41 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   useEffect(() => {
     const controller = new AbortController()
     setEstadoBusca('carregando'); setProdutos([])
+    setCatalogoOffline(false)
     api.produtos(termo, controller.signal)
-      .then(dados => { if (!controller.signal.aborted) { setProdutos(dados); setEstadoBusca('pronto') } })
+      .then(dados => { if (!controller.signal.aborted) { setProdutos(dados); setEstadoBusca('pronto'); setCatalogoOffline(false); setOnline(true) } })
       .catch(e => {
         if (controller.signal.aborted) return
         if (e.status === 401) sessaoEncerrada()
-        else setEstadoBusca('erro')
+        if (falhaDeRede(e)) {
+          setOnline(false)
+          buscarProdutosCache(termo).then(dados => {
+            if (!controller.signal.aborted) {
+              setProdutos(dados); setEstadoBusca('pronto'); setCatalogoOffline(true)
+            }
+          }).catch(() => { if (!controller.signal.aborted) setEstadoBusca('erro') })
+        } else if (e.status !== 401) setEstadoBusca('erro')
       })
     return () => controller.abort()
   }, [termo, versaoBusca])
 
   async function confirmarRegistro(venda, dados) {
+    if (!confirmacaoCorresponde(venda, dados)) {
+      setVendaConfirmada(venda)
+      setPagamentoAberto(false)
+      setErro('A chave consultada confirma dados diferentes desta tentativa. Não faça nova cobrança. Confira a venda no histórico e peça reconciliação administrativa; a tentativa original foi preservada.')
+      return
+    }
     setVendaConfirmada(venda)
     setPagamentoAberto(false)
     apagarTentativa(usuario.id)
     setTentativa(null)
-    setVersaoBusca(v => v + 1)
-    if (!confirmacaoCorresponde(venda, dados)) {
-      setErro('A chave já pertence a uma venda com outro pagamento. Confira os dados registrados; não cobre novamente.')
+    try { await removerVendaPendente(dados.chave) }
+    catch {
+      setMensagemOffline('A venda foi confirmada pelo servidor, mas a fila local não pôde ser removida. Não cobre novamente; tente sincronizar a mesma chave para concluir a limpeza.')
     }
+    await atualizarQuantidadePendente()
+    setVersaoBusca(v => v + 1)
     try { await carregarOperacao() }
     catch (e) {
       setOperacaoIndisponivel(true)
@@ -131,11 +215,37 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   }
 
   async function enviarTentativa(dados) {
+    try { await guardarVendaPendente(usuario.id, dados) }
+    catch {
+      setErro('A chave ou o payload não corresponde à tentativa persistida. Nenhuma nova requisição foi enviada; não cobre novamente e peça reconciliação.')
+      return
+    }
     try {
       const venda = await api.finalizarVenda(dados)
       await confirmarRegistro(venda, dados)
     } catch (falha) {
+      if (falha.status) {
+        try {
+          await marcarVendaComErro(dados.chave, estadoDaRespostaHttp(falha.status, falha.mensagem || falha.message))
+          await atualizarQuantidadePendente()
+        } catch { /* A fila original permanece e não libera uma nova cobrança. */ }
+      }
       if (falha.status === 401) { sessaoEncerrada(); return }
+      if (falhaDeRede(falha)) {
+        try {
+          await guardarVendaPendente(usuario.id, dados)
+          apagarTentativa(usuario.id)
+          setTentativa(null)
+          setPagamentoAberto(false)
+          setOnline(false)
+          await atualizarQuantidadePendente()
+          setMensagemOffline('Venda registrada localmente e aguardando sincronização. Mantenha esta chave até a confirmação do servidor; não registre outra venda com este carrinho.')
+          return
+        } catch {
+          setErro('A rede caiu e não foi possível guardar a venda neste dispositivo. Mantenha esta tela aberta e repita somente o registro com a mesma chave; não cobre novamente.')
+          return
+        }
+      }
       // Uma perda de resposta após o commit não significa que a venda falhou.
       try {
         const venda = await api.consultarVenda(dados.chave)
@@ -144,20 +254,8 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       } catch (consulta) {
         if (consulta.status === 401) { sessaoEncerrada(); return }
         if (consulta.status === 404 && (falha.status === 400 || falha.status === 409)) {
-          // Releia o rascunho sincronizado e a confirmação antes de liberar uma nova tentativa.
-          try {
-            await carregarOperacao()
-            const venda = await api.consultarVenda(dados.chave)
-            await confirmarRegistro(venda, dados)
-            return
-          } catch (reconsulta) {
-            if (reconsulta.status === 401) { sessaoEncerrada(); return }
-            if (reconsulta.status === 404) {
-              apagarTentativa(usuario.id); setTentativa(null); setPagamentoAberto(false)
-              setErro(mensagemErro(falha, 'operacao') + ' Venda não confirmada. Se já recebeu um pagamento externo, concilie-o antes de tentar outra venda.')
-              return
-            }
-          }
+          setErro(mensagemErro(falha, 'operacao') + ' A confirmação não foi localizada agora, mas a tentativa foi preservada. Não faça nova cobrança nem gere outra chave; verifique novamente ou peça reconciliação administrativa.')
+          return
         }
         setErro('Não foi possível determinar se a venda foi registrada. A tentativa foi preservada. Verifique ou repita o mesmo registro, sem cobrar o cliente novamente.')
       }
@@ -169,6 +267,20 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     executar(async () => {
       try { gravarTentativa(usuario.id, dados) }
       catch { setErro('Não foi possível guardar a tentativa neste navegador. A venda não foi enviada.'); return }
+      try {
+        await guardarVendaPendente(usuario.id, dados)
+        if (!await atualizarQuantidadePendente()) {
+          setTentativa(dados)
+          setErro('A tentativa foi gravada, mas a fila local não pôde ser lida. Nenhuma requisição foi enviada; não cobre novamente e mantenha os dados para reconciliação.')
+          return
+        }
+      } catch (falha) {
+        setTentativa(dados)
+        setErro(falha.name === 'ConflitoDeChaveLocal'
+          ? 'A chave já está associada a outro payload local. Nenhuma nova requisição foi enviada. Não cobre novamente; mantenha os dados e peça reconciliação.'
+          : 'Não foi possível persistir a tentativa no IndexedDB. Nenhuma requisição foi enviada. Mantenha esta aba aberta e não cobre novamente até reconciliar o pagamento.')
+        return
+      }
       setTentativa(dados)
       setPagamentoAberto(false)
       await enviarTentativa(dados)
@@ -227,20 +339,26 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     <aside className="sidebar">
       <Marca/>
       <div className="sidebar-grupo"><span className="sobrelinha">Operação</span>
-        <button className={'nav-item ' + (!gestao ? 'nav-atual' : '')} aria-current={!gestao ? 'page' : undefined} disabled={bloqueado || !!pendenciaCaixa} onClick={() => setGestao(false)}>Frente de caixa</button>
-        <button className={'nav-item ' + (gestao ? 'nav-atual' : '')} aria-current={gestao ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada} onClick={() => setGestao(true)}>Gestão do caixa</button>
+        <button className={'nav-item ' + (!gestao && !produtosAdmin && !historicoVendas && !relatorios ? 'nav-atual' : '')} aria-current={!gestao && !produtosAdmin && !historicoVendas && !relatorios ? 'page' : undefined} disabled={bloqueado || !!pendenciaCaixa} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false) }}>Frente de caixa</button>
+        <button className={'nav-item ' + (gestao ? 'nav-atual' : '')} aria-current={gestao ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada} onClick={() => { setGestao(true); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false) }}>Gestão do caixa</button>
+        <button className={'nav-item ' + (historicoVendas ? 'nav-atual' : '')} aria-current={historicoVendas ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(true); setRelatorios(false); setErro('') }}>Histórico de vendas</button>
+        <button className={'nav-item ' + (relatorios ? 'nav-atual' : '')} aria-current={relatorios ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(true); setErro('') }}>Relatórios</button>
       </div>
+      {usuario.perfil === 'ADMIN' && <div className="sidebar-grupo"><span className="sobrelinha">Administração</span>
+        <button className={'nav-item ' + (produtosAdmin ? 'nav-atual' : '')} aria-current={produtosAdmin ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada || !!pendenciaCaixa} onClick={() => { setGestao(false); setProdutosAdmin(true); setHistoricoVendas(false); setRelatorios(false); setErro('') }}>Produtos</button>
+      </div>}
       <div className="sidebar-rodape"><span className="ponto"></span><span>Servidor local</span><small>Terminal web · 0.4.0</small></div>
     </aside>
     <main className="conteudo">
-      <header className="topo"><div><p className="sobrelinha">Nexo / Operação</p><h1>{gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
-        <div className="usuario"><span className="avatar" aria-hidden="true">{usuario.nome?.trim().charAt(0).toUpperCase() || 'N'}</span><div><strong>{usuario.nome}</strong><small>{usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador'}</small></div>
+      <header className="topo"><div><p className="sobrelinha">Nexo / {produtosAdmin ? 'Administração' : historicoVendas || relatorios ? 'Consultas' : 'Operação'}</p><h1>{produtosAdmin ? 'Produtos' : historicoVendas ? 'Histórico de vendas' : relatorios ? 'Relatórios' : gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
+        <div className="usuario"><div className={'status-rede ' + (online ? 'status-online' : 'status-offline')} role="status"><span aria-hidden="true"/>{online ? 'Online' : 'Offline'}{vendasPendentes > 0 ? ` · ${vendasPendentes} pendente(s)` : ''}<button type="button" className="secundario" disabled={!navigator.onLine || sincronizando || !vendasPendentes} onClick={sincronizarAgora}>{sincronizando ? 'Sincronizando…' : 'Sincronizar agora'}</button></div><span className="avatar" aria-hidden="true">{usuario.nome?.trim().charAt(0).toUpperCase() || 'N'}</span><div><strong>{usuario.nome}</strong><small>{usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador'}</small></div>
           <button className="secundario" onClick={sairTerminal} disabled={bloqueado}>Sair</button>
         </div>
       </header>
+      {mensagemOffline && <p className="aviso-offline" role="status">{mensagemOffline}</p>}
       {erroSessao && <p role="alert" className="erro">{erroSessao}</p>}
       {erro && <p role="alert" className="erro terminal-erro">{erro}</p>}
-      <section className="painel turno">
+      {!produtosAdmin && !historicoVendas && !relatorios && <section className="painel turno">
         <div className="turno-info">
           <div className={'indicador-caixa ' + (aberto ? 'aberto' : 'fechado')} aria-hidden="true"/>
           <div>
@@ -256,16 +374,24 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
           </form>}
         <div className="turno-acoes"><button className="secundario" onClick={() => executar(carregarOperacao)} disabled={bloqueado}>Atualizar</button>
           {!gestao && <button className="secundario" onClick={() => setGestao(true)} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada}>Gestão do caixa</button>}</div>
-      </section>
-      {vendaConfirmada && <ResumoVenda venda={vendaConfirmada} ocupado={bloqueado} fechar={() => { focoScanner.current = true; setVendaConfirmada(null); setErro('') }}/>}
+      </section>}
+      {vendaConfirmada && <ResumoVenda venda={vendaConfirmada} ocupado={bloqueado} bloqueada={Boolean(tentativa)} fechar={() => { focoScanner.current = true; setVendaConfirmada(null); setErro('') }}/>}
       {tentativa && <section className="painel tentativa-pendente" role="status">
         <h2>Confirmação de venda pendente</h2><p>Aguardando a confirmação da tentativa de {moeda(tentativa.valorPago)} ({tentativa.formaPagamento}). Não faça uma nova cobrança.</p>
+        {tentativaExigeReconciliação && <p>O servidor rejeitou esta tentativa. A consulta ainda pode localizar uma confirmação; o reenvio está bloqueado. Confira o histórico antes de qualquer nova cobrança.</p>}
         <div className="acoes-pendentes"><button className="secundario" disabled={bloqueado} onClick={() => executar(() => verificarTentativa(tentativa))}>Verificar confirmação</button>
-          <button className="principal" disabled={bloqueado} onClick={() => executar(() => enviarTentativa(tentativa))}>Repetir registro</button></div>
+          <button className="principal" disabled={bloqueado || vendasPendentes === null || tentativaExigeReconciliação} onClick={() => executar(() => enviarTentativa(tentativa))}>{tentativaExigeReconciliação ? 'Reconciliação necessária' : 'Repetir registro'}</button></div>
+      </section>}
+      {filaOffline.length > 0 && <section className="painel fila-offline" aria-label="Vendas offline pendentes">
+        <div className="painel-titulo"><div><h2>Vendas aguardando confirmação</h2><p>A chave e o payload originais são mantidos para reconciliação idempotente.</p></div></div>
+        <ul>{filaOffline.map(venda => <li key={venda.chave}><strong>{venda.status === 'ERRO' ? 'Requer conferência' : 'Pendente de confirmação'}</strong><span>{moeda(venda.payload.valorPago)} · {venda.payload.formaPagamento} · {new Date(venda.criadoEm).toLocaleString('pt-BR')}</span><small>Chave {venda.chave}</small>{venda.erro && <p>HTTP {venda.httpStatus || '—'}: {venda.erro}. Não faça outra cobrança deste pagamento.</p>}</li>)}</ul>
       </section>}
       {operacaoIndisponivel && <p className="aviso" role="status">O estado do caixa precisa ser confirmado. Clique em Atualizar antes de continuar.</p>}
       {carrinhoDesatualizado && <p className="aviso" role="alert">Este carrinho pertence ao turno #{carrinho.caixaId}, que não está mais aberto. Descarte o rascunho para iniciar outro.</p>}
-      {gestao && (!caixa || !carrinho) ? <p role="status">Consultando o turno…</p>
+      {produtosAdmin ? <PainelProdutos ocupado={bloqueado} sessaoEncerrada={sessaoEncerrada}/>
+        : historicoVendas ? <PainelHistoricoVendas sessaoEncerrada={sessaoEncerrada}/>
+        : relatorios ? <PainelRelatorios sessaoEncerrada={sessaoEncerrada}/>
+        : gestao && (!caixa || !carrinho) ? <p role="status">Consultando o turno…</p>
         : gestao ? <PainelCaixa usuario={usuario} caixa={caixa} itens={itens} pendente={pendenciaCaixa}
           setPendente={setPendenciaCaixa} ocupado={bloqueado} disponivel={!operacaoIndisponivel} executar={executar} atualizarTerminal={carregarOperacao}
           voltar={() => { setGestao(false); setErro('') }} setErro={setErro}/>
@@ -283,6 +409,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
           <form className="busca" onSubmit={pesquisar}><label className="sr-only" htmlFor="busca">Nome ou código de barras</label>
             <input id="busca" ref={catalogo} value={busca} onChange={e => setBusca(e.target.value)} placeholder="Descrição ou código" maxLength={150}/><button className="principal">Pesquisar</button><button type="button" className="secundario" onClick={limparBusca}>Limpar</button>
           </form>
+          {catalogoOffline && <p className="catalogo-aviso-offline" role="status">Catálogo em modo offline: resultados salvos neste dispositivo. O estoque será validado pelo servidor ao registrar a venda.</p>}
           <div className="catalogo-controles"><div className="resumo" role="status">{estadoBusca === 'carregando' ? 'Buscando produtos…' : estadoBusca === 'erro' ? 'Consulta indisponível.' : produtos.length + ' resultado(s)' + (termo ? ' para “' + termo + '”' : '')}</div><label htmlFor="qtd-catalogo">Qtd. <input id="qtd-catalogo" value={qtd} onChange={e => setQtd(e.target.value)} inputMode="decimal" maxLength={14} disabled={!podeAdicionar || bloqueado}/></label></div>
           {estadoBusca === 'erro' ? <div className="vazio"><h3>Consulta indisponível</h3><button className="secundario" onClick={() => setVersaoBusca(v => v + 1)}>Tentar novamente</button></div>
             : estadoBusca === 'pronto' && produtos.length === 0 ? <div className="vazio"><h3>Nenhum produto encontrado</h3></div>

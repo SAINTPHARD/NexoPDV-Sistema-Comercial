@@ -10,9 +10,9 @@ persistida no PostgreSQL, carrinho temporário na sessão HTTP, finalização
 transacional, registro manual de pagamentos em dinheiro, PIX, débito e crédito,
 troco calculado no servidor, baixa automática de estoque, sangria, suprimento,
 extrato financeiro do turno e fechamento com conferência física e divergência.
-Cancelamento de vendas registradas, histórico de vendas, relatórios e impressão
-ainda não estão expostos nesta API. Não há processamento de pagamentos externos
-nem emissão fiscal.
+Histórico e relatórios de vendas e caixa estão disponíveis na API; cancelamento
+de vendas registradas e impressão ainda não estão expostos. Não há processamento
+de pagamentos externos nem emissão fiscal.
 
 As regras compartilhadas de composição de itens estão em RegrasItemVenda,
 usadas pelo JavaFX, pela API web e pelo VendaService (precisão e cálculo).
@@ -50,7 +50,17 @@ Navegador (React) -> HTTP local /api/v1 -> Spring Boot -> PostgreSQL local
 Sem servidor externo, CDN, serviço pago ou autenticação de terceiros. Depois de
 instalar dependências e gerar os artefatos, a execução no mesmo computador não
 precisa de internet. A API usa 127.0.0.1:8080 por padrão, não a rede da loja.
-Não é um PWA que funciona com o servidor local desligado.
+O frontend é um PWA e armazena os arquivos estáticos, produtos ativos já
+consultados e vendas offline pendentes no dispositivo. O catálogo pode ser
+consultado sem conexão e uma tentativa de finalização sem resposta de rede fica
+na fila local com a mesma chave UUID da V9 para sincronização posterior. A
+alteração de carrinho e a validação de estoque continuam dependendo da API e da
+sessão HTTP; não é possível iniciar nem compor um novo carrinho offline.
+Ao abrir a Frente de Caixa autenticada, a fila é lida do IndexedDB e sincroniza
+automaticamente quando o navegador informa conexão, além do botão manual. Uma
+única sincronização por operador é executada de cada vez. A tela bloqueia novas
+vendas enquanto existir tentativa pendente, erro local ou fila que não possa ser
+lida com segurança.
 
 ## Pré-requisitos
 
@@ -130,15 +140,15 @@ seguido de Enter. A busca de catálogo prioriza resultados exatos; lista até
    e troco; o carrinho é limpo e o catálogo atualizado. Clique em **Nova venda**
    para continuar. A confirmação é comercial, não fiscal. Não há impressão
    nem documento do consumidor no fluxo web atual.
-8. Se a resposta se perder, não cobre novamente: a interface tenta recuperar
-   a confirmação pela mesma chave. Se continuar pendente, atualize a mesma
-   aba ou use **Verificar confirmação**. Volte a autenticar-se com o mesmo
-   operador se a sessão expirar. Se necessário, use a opção **Repetir registro** para repetir o
-   registro, que mantém a chave e os dados originais. A tentativa pendente
-   fica no sessionStorage daquela aba; fechar a aba ou eliminar os dados do
-   navegador pode perder essa referência. Se a chave não estiver disponível,
-   confira o histórico de vendas usando o desktop compilado desta branch
-   antes de registrar qualquer nova operação.
+8. Antes do POST, a interface persiste a chave e o payload no sessionStorage e
+   no IndexedDB. Se a resposta se perder ou a aba fechar durante a requisição,
+   não cobre novamente. Ao sincronizar, consulta primeiro a confirmação persistida do
+   mesmo operador; só após 404 envia novamente o payload original com a mesma
+   UUID. HTTP 400/409 permanece para conferência; 401/403 exige corrigir a
+   sessão/CSRF; 5xx e falhas de rede continuam pendentes porque o commit pode
+   ter ocorrido. Recarregar a tela não apaga a fila. Não limpe os dados do
+   navegador enquanto houver tentativa. Se a confirmação existente divergir do
+   payload, não faça outra cobrança e reconcilie pelo histórico.
 
 ### Frente de caixa web — histórico da 0.2.0
 
@@ -252,7 +262,13 @@ execute o mesmo JAR sem a opção --web.
 | GET | /api/v1/csrf | Público | Nome do cabeçalho e token CSRF |
 | POST | /api/v1/login | Público + CSRF | 204 ou 401 |
 | GET | /api/v1/me | Autenticado | ID, nome, login e perfil |
-| GET | /api/v1/produtos?q=... | Autenticado | Lista de produtos ativos |
+| GET | /api/v1/produtos?q=...&status=ATIVOS | ADMIN ou OPERADOR | Produtos ativos (padrão; máximo de 50) |
+| GET | /api/v1/produtos?q=...&status=INATIVOS | ADMIN | Produtos inativos (máximo de 100) |
+| GET | /api/v1/produtos?q=...&status=TODOS | ADMIN | Produtos ativos e inativos (máximo de 100) |
+| POST | /api/v1/produtos | ADMIN + CSRF | 201: produto criado |
+| PUT | /api/v1/produtos/{id} | ADMIN + CSRF | Produto atualizado |
+| PATCH | /api/v1/produtos/{id}/estoque | ADMIN + CSRF | Estoque reposto |
+| PATCH | /api/v1/produtos/{id}/status | ADMIN + CSRF | Status atualizado |
 | GET | /api/v1/caixa | Autenticado | Estado atual e dados do turno |
 | POST | /api/v1/caixa/abertura | Autenticado + CSRF | 201: turno aberto |
 | GET | /api/v1/caixa/resumo | ADMIN ou OPERADOR | Atual ou último turno fechado; 404 sem turno |
@@ -265,10 +281,12 @@ execute o mesmo JAR sem a opção --web.
 | DELETE | /api/v1/carrinho?versao=... | Autenticado + CSRF | Rascunho vazio |
 | POST | /api/v1/vendas/finalizacao | Autenticado + CSRF | 200: venda registrada ou confirmação original |
 | GET | /api/v1/vendas/finalizacao/{chave} | Operador da venda | 200: confirmação persistida; 404 se não encontrada |
+| GET | /api/v1/vendas?vendaId=...&inicio=AAAA-MM-DD&fim=AAAA-MM-DD | ADMIN ou OPERADOR | Até 50 vendas; OPERADOR vê apenas as próprias |
+| GET | /api/v1/relatorios/vendas-caixa?inicio=AAAA-MM-DD&fim=AAAA-MM-DD | ADMIN ou OPERADOR | Agregados de vendas e movimentações; OPERADOR vê apenas os próprios registros |
 | POST | /api/v1/logout | CSRF | 204 |
 
 O login recebe application/x-www-form-urlencoded (username e password).
-POSTs e DELETEs exigem o token CSRF recuperado de /csrf; obtenha outro token após login e
+POSTs, PUTs, PATCHes e DELETEs exigem o token CSRF recuperado de /csrf; obtenha outro token após login e
 logout. A sessão HTTP é separada da sessão global do desktop, usa cookie HttpOnly,
 SameSite=Strict e expira após 30 minutos de inatividade. A conta é revalidada
 em cada operação. A API não serializa entidades com senhas. Não habilite acesso remoto antes de configurar HTTPS,
@@ -333,12 +351,63 @@ após reiniciar o servidor. Um 404 informa que a venda não foi localizada para
 aquele operador naquele instante; não prova que um recebimento externo não
 ocorreu. Não gere uma nova chave para repetir uma cobrança.
 
+A sincronização offline consulta primeiro GET /vendas/finalizacao/{chave} e
+compara chave, turno, versão, forma e valor pago. Uma confirmação correspondente
+remove a linha local sem novo POST. Um 404 é seguido de POST com o mesmo payload
+imutável; qualquer falha mantém a fila. HTTP 5xx permanece PENDENTE por poder
+ocorrer após o commit. Outros erros HTTP ficam como ERRO e são visíveis na tela.
+HTTP 400/409 só volta a consultar a chave, sem repetir automaticamente o POST.
+ERRO não significa que a venda foi apagada nem autoriza nova cobrança.
+Sincronizações automáticas e manuais concorrentes são
+coalescidas por operador. Se o backend confirmar, mas o IndexedDB falhar ao
+remover a linha, o sistema avisa que o resultado é incerto localmente e mantém
+a mesma chave para nova consulta.
+
+O IndexedDB é armazenamento local do navegador, não é protegido contra edição
+manual nem contra perda dos dados do perfil/dispositivo. O backend aplica suas
+validações comerciais, mas não recebe uma intenção assinada antes da primeira
+finalização e não consegue provar qual payload local o operador viu antes do
+envio. Não edite nem limpe a fila; conflitos precisam de reconciliação.
+
+Limite de reconciliação: a consulta de confirmação do backend é restrita ao
+operador autenticado e não oferece busca administrativa por UUID. Se uma chave
+local tiver sido alterada, pertencer a outro operador ou retornar conflito sem
+uma confirmação consultável, a fila fica bloqueada para conferência manual no
+histórico/desktop. Não há suporte para transferir ou corrigir esse registro
+automaticamente.
+
 Não envie preço ou subtotal: os valores vêm do produto persistido no banco.
 A versão do rascunho é incrementada a cada mutação; em caso de HTTP 409,
 consulte o caixa e o carrinho novamente antes de alterar. HTTP 400 indica
 entrada inválida; 401 sessão inválida; 403 autorização/CSRF; 409 conflito de
 estado, turno, versão, preços, chave de finalização ou disponibilidade de estoque. O 409 de estoque não
 altera as linhas já existentes. O limite temporário é de 500 linhas.
+
+Respostas de erro da API web usam JSON com `timestamp` (ISO 8601), `status`,
+`error` (nome HTTP), `message` e `fields`. `fields` é um objeto vazio quando
+o erro não está ligado a campos; erros de validação incluem nele os nomes e
+mensagens dos campos inválidos. O mesmo formato vale para autenticação,
+permissão e rejeição de CSRF.
+
+O histórico filtra por identificador exato e por datas inclusivas; os filtros
+e o limite de 50 registros são aplicados no servidor. ADMIN consulta todas as
+vendas; OPERADOR consulta somente vendas associadas ao próprio usuário. A
+resposta contém dados comerciais e itens persistidos, sem CPF do cliente nem
+nome ou identificador do operador.
+
+O relatório web exige as datas inicial e final, inclusivas. No servidor, usa
+vendas concluídas para calcular faturamento, quantidade, ticket médio, formas
+de pagamento e os dez produtos de maior faturamento. Também agrupa suprimentos
+e sangrias persistidos por tipo, com quantidade e total. ADMIN consulta todos
+os registros; OPERADOR consulta vendas e movimentações associadas ao próprio
+usuário. O resumo de caixa não representa saldo físico nem conciliação do
+turno. A tela não exporta arquivos.
+
+O cancelamento de uma venda persistida permanece indisponível. No desktop, F4
+remove o último item do rascunho e F8 limpa o rascunho antes da finalização.
+Embora itens tenham um indicador legado `cancelado`, não existe operação de
+domínio que reverta estoque e caixa, registre auditoria e defina o tratamento
+de pagamentos externos; esse fluxo precisa de decisão antes de ser exposto.
 
 ## Homologação antes de operar
 
@@ -461,7 +530,8 @@ teste DPAPI no Windows permanecem como itens de homologação local.
 
 ## Próximo incremento
 
-Implementar histórico e cancelamento de vendas, gestão de produtos,
-relatórios, impressão de comprovantes não fiscais, backup e empacotamento local.
-Manter as regras compartilhadas entre desktop e web e homologar o conjunto
-em Windows, primeiro com uma base descartável.
+A área administrativa web permite cadastrar, editar, repor estoque, filtrar
+produtos ativos/inativos e alterar o status. Próximos itens incluem cancelamento
+seguro de vendas, impressão de comprovantes não fiscais, backup e empacotamento
+local. Manter as regras compartilhadas entre desktop e web e homologar o
+conjunto em Windows, primeiro com uma base descartável.
