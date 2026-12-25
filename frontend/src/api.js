@@ -16,6 +16,8 @@ export class ApiError extends Error {
   }
 }
 
+export const falhaDeRede = erro => erro instanceof TypeError && !erro.status
+
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 async function request(path, options = {}) {
