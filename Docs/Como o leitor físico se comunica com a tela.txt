@@ -1,0 +1,22 @@
+No terminal web do **Nexo PDV**, você **não precisa de nenhum driver especial nem de integração complexa** para que o leitor de código de barras funcione.
+
+### 1. Como o leitor físico se comunica com a tela
+
+A grande maioria dos leitores de código de barras USB ou Bluetooth funciona no modo **HID (Teclado)**. Isso significa que, para o Google Chrome e para o React, o leitor age exatamente como alguém digitando os números muito rápido e pressionando **`Enter`** no final.
+
+Na sua tela atual da **Frente de caixa**, o campo **Leitura de código de barras** (`Ex.: 3*7891234567890`) já está preparado para isso:
+
+* **Visualização ao bipar:** quando o cursor está dentro desse campo e o operador bipa um produto, os dígitos aparecem instantaneamente nele (ex.: `7891000100103`), o leitor envia o **`Enter`** automático e o sistema aciona a busca e adiciona o item no **Carrinho de vendas**.
+* **Visualização na lista de produtos:** logo abaixo do nome de cada produto, o código de barras já é exibido para conferência visual (ex.: `7891000100103 · Unidade` em `LEITE INTEGRAL 1L`, ou `00001 · Peso` em `PAO FRANCES KG`).
+
+### 2. Como a sincronização funciona (Online e Offline)
+
+* **Modo Online:** ao bipar o código, o frontend consulta o catálogo (já sincronizado ou via backend na porta `8081`), valida se o produto está ativo, mostra o preço e o subtotal no carrinho e **só baixa o estoque no PostgreSQL quando a venda é finalizada**.
+* **Modo Offline (PWA):** como o catálogo de produtos fica salvo localmente no navegador após a sincronização, a leitura do código de barras continua encontrando o produto e adicionando ao carrinho mesmo sem conexão com o servidor. A venda entra na fila local e sobe para o banco assim que a conexão volta (ou ao clicar em **Sincronizar agora**).
+
+### 3. Como melhorar a experiência do operador (se quiser evoluir)
+
+No dia a dia de caixa, o único detalhe que costuma atrapalhar na web é o operador **clicar fora do campo** (por exemplo, em um botão ou na área vazia) e bipar o produto — aí o código é digitado "no vazio". Para evitar isso no React, você pode:
+
+* Manter o **foco automático (`autoFocus`)** no campo **Leitura de código de barras** sempre que a tela abrir, após adicionar um item ou após limpar o carrinho.
+* Ou criar um *listener* global de teclado (`keydown`) que captura sequências muito rápidas de teclas (características de leitores HID) e joga direto para o campo de leitura mesmo que o foco não esteja nele.

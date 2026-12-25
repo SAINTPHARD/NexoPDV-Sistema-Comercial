@@ -34,6 +34,7 @@ import javafx.scene.layout.VBox;
 
 /** Apresenta indicadores gerenciais e exporta relatórios. */
 @Component
+@org.springframework.context.annotation.Profile("!web")
 public class DashboardGerencialDialog {
     private final RelatorioService relatorioService;
     private final NumberFormat moedaFormat = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"));

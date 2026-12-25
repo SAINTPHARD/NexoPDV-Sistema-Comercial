@@ -43,6 +43,8 @@ Os binários são disponibilizados como assets da release, e não no histórico 
 
 ## Funcionalidades
 
+Esta seção descreve o desktop; para o módulo React/API desta branch, consulte [Desenvolvimento da versão web](#desenvolvimento-da-versão-web).
+
 - **Frente de caixa:** digitação ou leitura de código de barras, entrada de quantidade no formato `3*codigo`, subtotal por item, subtotal da venda e cancelamento do último item ou da venda em andamento.
 - **Operação por teclado:** atalhos dedicados para as principais funções do PDV.
 - **Controle de caixa:** abertura de turno, registro manual de pagamentos em dinheiro, PIX, cartão de débito e crédito, cálculo de troco em dinheiro, sangria, suprimento e fechamento com conferência do dinheiro físico e registro de divergências.
@@ -52,7 +54,7 @@ Os binários são disponibilizados como assets da release, e não no histórico 
 - **Relatórios gerenciais (`F11`):** faturamento por período e forma de pagamento, quantidade de vendas concluídas, ticket médio, ranking dos 10 produtos por faturamento e exportação em TXT.
 - **Rastreabilidade:** identificação do operador nos novos registros e preservação dos dados dos produtos nos comprovantes.
 - **Backup SQL:** exportação por `pg_dump`, com confirmação do caminho e retenção dos 15 backups gerenciados mais recentes por pasta de destino. A restauração é realizada externamente com ferramentas do PostgreSQL.
-- **Migrations versionadas:** banco gerenciado com Flyway (`V1` a `V8`), com testes de base limpa e atualização `V6` → `V8`.
+- **Migrations versionadas:** banco gerenciado com Flyway (`V1` a `V10` nesta branch), com testes de base limpa e atualização `V6` → `V10`. A release publicada utiliza o schema anterior.
 
 ## Tecnologias
 
@@ -61,7 +63,8 @@ Os binários são disponibilizados como assets da release, e não no histórico 
 - JavaFX 25 (FXML e CSS)
 - PostgreSQL 18
 - Flyway
-- Spring Security (utilizado para hash BCrypt de senhas; sem autenticação HTTP)
+- Spring Security (hash BCrypt e autenticação HTTP por sessão no modo web)
+- React e Vite (terminal web nesta branch)
 - JNA / Windows DPAPI (proteção opcional da senha do PostgreSQL)
 - Maven Wrapper, JUnit e GitHub Actions
 
@@ -73,7 +76,8 @@ Esta é a estrutura principal do repositório e das pastas geradas durante a exe
 NexoPDV-Sistema-Comercial/
 ├── .github/workflows/          # Integração contínua com GitHub Actions
 ├── assets/                     # Ícone ICO do executável Windows
-├── Docs/                       # Capturas de tela e exemplos de comprovante
+├── Docs/                       # Capturas de tela, guia web e comprovantes
+├── frontend/                   # Terminal React e testes JavaScript
 ├── cupons/                     # Comprovantes TXT (gerada durante a execução)
 ├── backups/                    # Backups SQL (gerada durante a execução)
 ├── dist/                       # Imagem da aplicação (gerada após o build)
@@ -82,7 +86,7 @@ NexoPDV-Sistema-Comercial/
 ├── src/
 │   ├── main/
 │   │   ├── java/               # Código-fonte Java
-│   │   └── resources/          # FXML, CSS, ícone PNG e migrations Flyway (V1–V8)
+│   │   └── resources/          # FXML, CSS, ícone PNG e migrations Flyway (V1–V10)
 │   └── test/                   # Testes unitários e de integração
 ├── target/                     # Artefatos compilados pelo Maven (gerada)
 ├── mvnw / mvnw.cmd              # Maven Wrapper
@@ -103,7 +107,7 @@ flowchart TD
     S["Serviços — venda, caixa, produtos, autenticação e relatórios"]
     R["Repositórios Spring Data JPA"]
     DB[("PostgreSQL 18")]
-    F["Flyway V1–V8"]
+    F["Flyway V1–V10"]
     UI --> D --> S --> R --> DB
     UI --> S
     F --> DB
@@ -117,7 +121,7 @@ flowchart TD
 - `ui/`: controladores JavaFX e diálogos.
 - `src/main/resources/db/migration/`: histórico versionado do schema.
 
-A aplicação executa como desktop JavaFX, sem servidor HTTP exposto (`spring.main.web-application-type=none`). A interface chama os serviços Java diretamente; não há versão web nem API REST exposta nesta versão. As vendas e as atualizações de estoque usam transações, bloqueios de registros e versionamento otimista dos produtos. A operação com PostgreSQL local não depende de conexão à internet; o banco de dados precisa estar acessível.
+Por padrão, a aplicação executa como desktop JavaFX, sem servidor HTTP exposto (`spring.main.web-application-type=none`). A interface chama os serviços Java diretamente. Nesta branch, o modo opcional `--web` expõe a API REST local e usa os mesmos serviços; o instalador v1.0.0 não contém esse modo. As vendas e as atualizações de estoque usam transações, bloqueios de registros e versionamento otimista dos produtos. A operação com PostgreSQL local não depende de conexão à internet; o banco de dados precisa estar acessível.
 
 ## Como Baixar e Executar
 
@@ -268,7 +272,7 @@ Os testes de integração usam bancos descartáveis, separados do banco operacio
 |---|---|
 | `nexo_db_test` | Integração de vendas e autenticação |
 | `nexo_db_teste` | Validação das migrations em base limpa |
-| `nexo_db_upgrade_test` | Atualização de V6 para V8; deve estar vazio |
+| `nexo_db_upgrade_test` | Atualização de V6 para V10 nesta branch; deve estar vazio |
 
 **Nunca utilize dados reais nesses bancos:** os testes de venda limpam tabelas. Antes da primeira execução, crie os três bancos descartáveis no PostgreSQL local (porta padrão 5432), com as permissões necessárias para aplicar migrations e gravar dados. O banco `nexo_db_teste` deve estar limpo para validar a criação do schema; `nexo_db_upgrade_test` deve estar vazio antes de cada execução do teste de upgrade.
 
@@ -384,7 +388,7 @@ Outro exemplo de fechamento, referente a um turno diferente: fundo inicial de R$
 - O comprovante é não fiscal; o sistema não processa pagamentos online nem possui integração comprovada com balanças ou ESC/POS. A impressão usa o recurso disponível no sistema operacional.
 - CPF/CNPJ do consumidor é opcional. A interface verifica se o documento tem 11 ou 14 dígitos; não verifica dígitos de controle nem consulta bases cadastrais externas.
 - Registros legados podem não possuir identificação de operador ou dados históricos dos produtos; as migrations não inventam essas informações.
-- A versão publicada é desktop. Uma eventual versão web ou móvel exigirá implementação e validação próprias.
+- A versão publicada v1.0.0 é desktop. A versão web em desenvolvimento (0.4.0) inclui autenticação, catálogo, abertura, carrinho, venda transacional, pagamentos, troco, estoque, sangria, suprimento, extrato e fechamento de caixa com conferência física. Histórico e cancelamento de vendas, relatórios e impressão web ainda estão pendentes.
 - Antes do uso operacional, valide as migrations, instalação, impressão, concorrência, restauração de backup, proteção de dados e autenticação em ambiente controlado.
 
 ## Autor
@@ -402,3 +406,20 @@ Copyright (c) 2026 Robedson Saint Phard.
 A licença permite usar, copiar, modificar, distribuir, sublicenciar e comercializar o software, inclusive para fins comerciais, desde que o aviso de direitos autorais e o texto da licença sejam mantidos nas cópias ou em partes substanciais do software. O software é fornecido sem garantias, nos termos da licença.
 
 Consulte o texto integral em [LICENSE](LICENSE). As dependências e os componentes de terceiros permanecem sujeitos às respectivas licenças.
+
+## Desenvolvimento da versão web
+
+O Nexo PDV Web 0.4.0 está em desenvolvimento na branch `feat/nexo-web`. A API REST e o terminal React reutilizam o PostgreSQL local, o `CaixaService` e o `VendaService`. O desktop continua sendo o modo padrão.
+
+A finalização grava a venda e seus itens, calcula o troco no servidor e baixa o estoque na mesma transação. Uma chave única persistida permite recuperar uma confirmação recebida com atraso sem duplicar a venda. Dinheiro, PIX, débito e crédito são registros manuais; não há integração automática com bancos ou adquirentes.
+
+A gestão do caixa utiliza o mesmo `CaixaService` do desktop para gravar sangrias e suprimentos, consultar o extrato, separar vendas por forma de pagamento e fechar o turno com contagem e divergência. O saldo físico considera apenas dinheiro; PIX e cartões ficam no total de vendas. A conferência é revalidada sob bloqueio antes de encerrar e chaves persistentes impedem duplicidade de movimentações e fechamento.
+
+**Importante:** esta branch aplica as migrations V9 e V10. Utilize um banco separado (por exemplo, `nexo_db_web_test`); não conecte o instalador v1.0.0 nem o código web 0.3.0 a uma base migrada pela versão 0.4.0. O instalador publicado e a tag v1.0.0 permanecem inalterados.
+
+![Fechamento do turno 2: saldo previsto R$ 70,98, contado R$ 70,00 e diferença de -R$ 0,98](Docs/web/fechamento-caixa-0.4.0.png)
+
+Captura real da homologação 0.4.0: quatro vendas totalizando R$ 27,45, dois suprimentos (R$ 25,00) e uma sangria (R$ 15,00). O saldo físico previsto foi R$ 70,98 e o operador registrou R$ 70,00, com falta de R$ 0,98. Veja também a [gestão de movimentações](Docs/web/gestao-caixa-0.4.0.png), a [conferência antes do fechamento](Docs/web/conferencia-caixa-0.4.0.png) e a [versão móvel](Docs/web/fechamento-mobile-0.4.0.png).
+
+- [Captura histórica da tela de pagamento (0.3.0)](Docs/web/pagamento-dinheiro-0.3.0.png)
+- [Guia de configuração, endpoints e homologação da versão web](Docs/WEB.md)

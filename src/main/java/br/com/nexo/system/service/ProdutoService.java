@@ -5,6 +5,8 @@ import java.math.RoundingMode;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import br.com.nexo.system.domain.Produto;
 import br.com.nexo.system.repository.ProdutoRepository;
@@ -76,6 +78,20 @@ public class ProdutoService {
         BigDecimal novoSaldo = saldoAtual.add(reposicao).setScale(3, RoundingMode.HALF_UP);
         if (reposicao.signum() <= 0 || novoSaldo.precision() > 10) throw new IllegalArgumentException("Quantidade fora dos limites permitidos.");
         produto.setEstoqueAtual(novoSaldo);
+        return produtoRepository.save(produto);
+    }
+
+    @Transactional
+    public Produto alterarStatus(Long produtoId, Boolean ativo) {
+        if (produtoId == null) {
+            throw new IllegalArgumentException("Selecione um produto para alterar o status.");
+        }
+        if (ativo == null) {
+            throw new IllegalArgumentException("Informe se o produto deve ficar ativo.");
+        }
+        Produto produto = produtoRepository.bloquearPorId(produtoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto n\u00e3o encontrado."));
+        produto.setAtivo(ativo);
         return produtoRepository.save(produto);
     }
 }

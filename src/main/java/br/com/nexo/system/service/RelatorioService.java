@@ -45,22 +45,29 @@ public class RelatorioService {
 
     /** Monta os indicadores de vendas para o intervalo inclusivo informado. */
     public DashboardResumo gerarDashboard(LocalDate inicio, LocalDate fim) {
+        return gerarDashboard(inicio, fim, null);
+    }
+
+    public DashboardResumo gerarDashboard(LocalDate inicio, LocalDate fim, Long operadorId) {
         if (inicio == null || fim == null || fim.isBefore(inicio)) {
             throw new IllegalArgumentException("Informe um intervalo de datas válido.");
         }
+        if (LocalDate.MAX.equals(fim)) {
+            throw new IllegalArgumentException("A data final está fora do intervalo permitido.");
+        }
         LocalDateTime inicioPeriodo = inicio.atStartOfDay();
-        LocalDateTime fimPeriodo = fim.plusDays(1).atStartOfDay().minusNanos(1);
-        BigDecimal faturamento = vendaRepository.somarFaturamento(inicioPeriodo, fimPeriodo);
-        long totalVendas = vendaRepository.contarVendasConcluidas(inicioPeriodo, fimPeriodo);
+        LocalDateTime fimPeriodoExclusivo = fim.plusDays(1).atStartOfDay();
+        BigDecimal faturamento = vendaRepository.somarFaturamento(inicioPeriodo, fimPeriodoExclusivo, operadorId);
+        long totalVendas = vendaRepository.contarVendasConcluidas(inicioPeriodo, fimPeriodoExclusivo, operadorId);
         BigDecimal ticketMedio = totalVendas == 0 ? BigDecimal.ZERO.setScale(2)
                 : faturamento.divide(BigDecimal.valueOf(totalVendas), 2, RoundingMode.HALF_UP);
 
         List<ResumoPagamentoRow> pagamentos = vendaRepository
-                .resumirPorFormaPagamento(inicioPeriodo, fimPeriodo).stream()
+                .resumirPorFormaPagamento(inicioPeriodo, fimPeriodoExclusivo, operadorId).stream()
                 .map(row -> new ResumoPagamentoRow((String) row[0], ((Number) row[1]).longValue(), decimal(row[2])))
                 .toList();
         List<RankingProdutoRow> produtos = vendaRepository
-                .rankingProdutos(inicioPeriodo, fimPeriodo, PageRequest.of(0, 10)).stream()
+                .rankingProdutos(inicioPeriodo, fimPeriodoExclusivo, operadorId, PageRequest.of(0, 10)).stream()
                 .map(row -> new RankingProdutoRow((String) row[0], (String) row[1], decimal(row[2]), decimal(row[3])))
                 .toList();
         return new DashboardResumo(faturamento, totalVendas, ticketMedio, pagamentos, produtos);

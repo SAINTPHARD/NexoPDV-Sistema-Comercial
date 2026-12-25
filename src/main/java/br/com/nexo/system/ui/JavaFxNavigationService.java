@@ -12,6 +12,7 @@ import javafx.stage.Stage;
 
 /** Carrega telas JavaFX com os controladores gerenciados pelo Spring. */
 @Component
+@org.springframework.context.annotation.Profile("!web")
 public class JavaFxNavigationService {
     private final ApplicationContext applicationContext;
 

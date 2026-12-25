@@ -6,9 +6,13 @@ import javafx.event.ActionEvent;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Provisiona apenas as contas iniciais realmente pendentes após as migrations. */
 public final class AssistenteContas {
+    private static final Logger LOG = LoggerFactory.getLogger(AssistenteContas.class);
+
     private AssistenteContas() { }
 
     public static boolean mostrar(Stage owner, ProvisionamentoUsuarios servico, List<String> pendentes) {
@@ -49,6 +53,7 @@ public final class AssistenteContas {
                 mensagem.setText(erro.getMessage());
                 e.consume();
             } catch (RuntimeException erro) {
+                LOG.error("Falha ao configurar as contas iniciais pendentes.", erro);
                 mensagem.setText("Não foi possível configurar as contas. Confira a conexão e tente novamente.");
                 e.consume();
             }

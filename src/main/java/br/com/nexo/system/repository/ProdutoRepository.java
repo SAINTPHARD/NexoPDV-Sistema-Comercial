@@ -19,6 +19,9 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     // Pesquisa ativos e inativos por descrição ou código.
     List<Produto> findTop100ByDescricaoContainingIgnoreCaseOrCodigoBarrasContainingOrderByDescricaoAsc(String descricao, String codigoBarras);
+    List<Produto> findTop100ByAtivoFalseAndDescricaoContainingIgnoreCaseOrAtivoFalseAndCodigoBarrasContainingOrderByDescricaoAsc(String descricao, String codigoBarras);
+    List<Produto> findTop100ByOrderByDescricaoAsc();
+    List<Produto> findTop100ByAtivoFalseOrderByDescricaoAsc();
 
     // Confere se outro registro já usa o código informado.
     boolean existsByCodigoBarrasAndIdNot(String codigoBarras, Long id);
@@ -34,4 +37,5 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     // Spring Data localiza um produto ativo pelo código exato.
     Optional<Produto> findByCodigoBarrasAndAtivoTrue(String codigoBarras);
+    Optional<Produto> findByCodigoBarras(String codigoBarras);
 }
