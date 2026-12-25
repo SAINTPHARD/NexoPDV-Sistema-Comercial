@@ -16,11 +16,11 @@ export class ApiError extends Error {
   }
 }
 
-export const falhaDeRede = erro => erro instanceof TypeError && !erro.status
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 async function request(path, options = {}) {
-  const response = await fetch('/api/v1' + path, {
-    credentials: 'same-origin', cache: 'no-store', ...options
+  const response = await fetch(API_BASE_URL + '/api/v1' + path, {
+    credentials: 'include', cache: 'no-store', ...options
   })
   if (!response.ok) {
     let mensagem
