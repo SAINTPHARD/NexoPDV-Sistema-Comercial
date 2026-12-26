@@ -53,7 +53,7 @@ public class WebOperacaoController {
         if (valor == null || !valor.strip().matches("[0-9]{1,10}([.,][0-9]{1,2})?")) {
             throw new IllegalArgumentException("Informe um fundo inicial não negativo, com até duas casas decimais.");
         }
-        return CaixaDto.de(caixas.abrirCaixa(new BigDecimal(valor.strip().replace(',', '.')), operador.getId()));
+        return CaixaDto.de(caixas.abrirCaixaWeb(new BigDecimal(valor.strip().replace(',', '.')), operador.getId(), entrada.chave()));
     }
 
     @GetMapping("/caixa/resumo")
@@ -137,6 +137,12 @@ public class WebOperacaoController {
         return vendas.listarHistoricoWeb(vendaId, inicio, fim, operadorId);
     }
 
+    @PostMapping("/vendas/{id}/cancelamento")
+    public VendaHistoricoDto cancelarVenda(Principal principal, @PathVariable Long id,
+            @RequestBody CancelamentoVendaDto entrada) {
+        return vendas.cancelarVendaWeb(id, entrada.motivo(), usuario(principal).getId());
+    }
+
     private Usuario usuario(Principal principal) {
         try {
             return usuarios.contaAtiva(principal == null ? null : principal.getName());
@@ -147,10 +153,11 @@ public class WebOperacaoController {
 
     public record MovimentoDto(UUID chave, String tipo, String valor, String observacao) {}
     public record FechamentoDto(UUID chave, String versao, String valorContado) {}
-    public record AberturaDto(String valorInicial) {}
+    public record AberturaDto(UUID chave, String valorInicial) {}
     public record AdicaoDto(Long caixaId, Long versao, Long produtoId, String quantidade, String entrada) {}
     public record PagamentoDto(UUID chave, Long caixaId, Long versao, String formaPagamento,
                               String valorPago, Boolean recebimentoConfirmado) {}
+    public record CancelamentoVendaDto(String motivo) {}
     public record CaixaDto(Long id, String status, BigDecimal valorInicial, LocalDateTime dataAbertura,
                            Long operadorAberturaId) {
         static CaixaDto de(Caixa c) {

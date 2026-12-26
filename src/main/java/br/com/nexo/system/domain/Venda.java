@@ -61,6 +61,13 @@ public class Venda {
     @Column(name = "status", nullable = false, length = 20)
     private String status = "CONCLUIDA";
 
+    @Column(name = "cancelamento_motivo", length = 500)
+    private String cancelamentoMotivo;
+    @Column(name = "cancelada_em")
+    private LocalDateTime canceladaEm;
+    @Column(name = "cancelada_por_id")
+    private Long canceladaPorId;
+
     // Relacionamento um-para-muitos; a cascata grava os itens junto ao cabeçalho.
     @OneToMany(mappedBy = "venda", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemVenda> itens = new ArrayList<>();
@@ -108,6 +115,15 @@ public class Venda {
     public void setSincronizadoNuvem(Boolean sincronizadoNuvem) { this.sincronizadoNuvem = sincronizadoNuvem; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getCancelamentoMotivo() { return cancelamentoMotivo; }
+    public LocalDateTime getCanceladaEm() { return canceladaEm; }
+    public Long getCanceladaPorId() { return canceladaPorId; }
+    public void cancelar(String motivo, LocalDateTime dataHora, Long operadorId) {
+        status = "CANCELADA";
+        cancelamentoMotivo = motivo;
+        canceladaEm = dataHora;
+        canceladaPorId = operadorId;
+    }
     public List<ItemVenda> getItens() { return itens; }
 
     // Reconstitui a relação bidirecional quando uma lista de itens é atribuída ao objeto.

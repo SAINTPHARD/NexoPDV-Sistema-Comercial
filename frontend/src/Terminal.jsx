@@ -1,23 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api, falhaDeRede } from './api.js'
-import { moeda, quantidade, mensagemErro } from './format.js'
+import { moeda, quantidade, mensagemErro, dataHora, servidorAmbiente } from './format.js'
 import { PainelPagamento, ResumoVenda } from './PainelPagamento.jsx'
 import { PainelCaixa } from './PainelCaixa.jsx'
 import { PainelProdutos } from './PainelProdutos.jsx'
 import { PainelHistoricoVendas } from './PainelHistoricoVendas.jsx'
 import { PainelRelatorios } from './PainelRelatorios.jsx'
-import { lerOperacaoCaixa } from './caixa.js'
+import { lerOperacaoCaixa, guardarOperacaoCaixa, apagarOperacaoCaixa } from './caixa.js'
 import { lerTentativa, gravarTentativa, apagarTentativa, confirmacaoCorresponde } from './pagamento.js'
 import { buscarProdutosCache, listarVendasPendentes, guardarVendaPendente, removerVendaPendente, marcarVendaComErro } from './offline/db.js'
 import { EstadoLocalIncerto, estadoDaRespostaHttp } from './offline/sincronizador.js'
+
+const PainelProdutosMemo = React.memo(PainelProdutos)
+const PainelHistoricoMemo = React.memo(PainelHistoricoVendas)
+const PainelRelatoriosMemo = React.memo(PainelRelatorios)
 
 export function Marca() {
   return <div className="marca"><span className="marca-icone" aria-hidden="true">N</span><div><strong>Nexo PDV</strong><small>Terminal web</small></div></div>
 }
 
-const formatData = value => value
-  ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
-  : '—'
+const formatData = dataHora
 
 export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }) {
   const [caixa, setCaixa] = useState(null)
@@ -144,6 +146,11 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       window.removeEventListener('offline', ficouOffline)
     }
   }, [usuario.id])
+  useEffect(() => {
+    const invalidado = () => setVersaoBusca(v => v + 1)
+    window.addEventListener('nexo:catalogo-invalidado', invalidado)
+    return () => window.removeEventListener('nexo:catalogo-invalidado', invalidado)
+  }, [])
   useEffect(() => {
     executar(async () => {
       await carregarOperacao()
@@ -291,9 +298,18 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     e.preventDefault()
     focoScanner.current = true
     executar(async () => {
-      setCaixa(await api.abrirCaixa(fundo.trim()))
-      await carregarOperacao()
+      const dados = { tipoOperacao: 'abertura', chave: crypto.randomUUID(), valorInicial: fundo.trim() }
+      guardarOperacaoCaixa(usuario.id, dados)
+      setPendenciaCaixa(dados)
+      await repetirAbertura(dados)
     }, true)
+  }
+
+  async function repetirAbertura(dados) {
+    await api.abrirCaixa(dados)
+    apagarOperacaoCaixa(usuario.id)
+    setPendenciaCaixa(null)
+    await carregarOperacao()
   }
 
   function adicionar(dados) {
@@ -347,7 +363,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       {usuario.perfil === 'ADMIN' && <div className="sidebar-grupo"><span className="sobrelinha">Administração</span>
         <button className={'nav-item ' + (produtosAdmin ? 'nav-atual' : '')} aria-current={produtosAdmin ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada || !!pendenciaCaixa} onClick={() => { setGestao(false); setProdutosAdmin(true); setHistoricoVendas(false); setRelatorios(false); setErro('') }}>Produtos</button>
       </div>}
-      <div className="sidebar-rodape"><span className="ponto"></span><span>Servidor local</span><small>Terminal web · 0.4.0</small></div>
+      <div className="sidebar-rodape"><span className="ponto"></span><span>{servidorAmbiente}</span><small>Terminal web · 0.5.0</small></div>
     </aside>
     <main className="conteudo">
       <header className="topo"><div><p className="sobrelinha">Nexo / {produtosAdmin ? 'Administração' : historicoVendas || relatorios ? 'Consultas' : 'Operação'}</p><h1>{produtosAdmin ? 'Produtos' : historicoVendas ? 'Histórico de vendas' : relatorios ? 'Relatórios' : gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
@@ -375,6 +391,11 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
         <div className="turno-acoes"><button className="secundario" onClick={() => executar(carregarOperacao)} disabled={bloqueado}>Atualizar</button>
           {!gestao && <button className="secundario" onClick={() => setGestao(true)} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada}>Gestão do caixa</button>}</div>
       </section>}
+      {pendenciaCaixa?.tipoOperacao === 'abertura' && <section className="painel tentativa-pendente" role="status">
+        <h2>Confirmação de abertura do caixa pendente</h2>
+        <p>A mesma chave será reutilizada para consultar o resultado sem criar outra abertura.</p>
+        <button className="principal" type="button" disabled={bloqueado || !navigator.onLine} onClick={() => executar(() => repetirAbertura(pendenciaCaixa), true)}>Verificar ou repetir abertura</button>
+      </section>}
       {vendaConfirmada && <ResumoVenda venda={vendaConfirmada} ocupado={bloqueado} bloqueada={Boolean(tentativa)} fechar={() => { focoScanner.current = true; setVendaConfirmada(null); setErro('') }}/>}
       {tentativa && <section className="painel tentativa-pendente" role="status">
         <h2>Confirmação de venda pendente</h2><p>Aguardando a confirmação da tentativa de {moeda(tentativa.valorPago)} ({tentativa.formaPagamento}). Não faça uma nova cobrança.</p>
@@ -384,13 +405,13 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       </section>}
       {filaOffline.length > 0 && <section className="painel fila-offline" aria-label="Vendas offline pendentes">
         <div className="painel-titulo"><div><h2>Vendas aguardando confirmação</h2><p>A chave e o payload originais são mantidos para reconciliação idempotente.</p></div></div>
-        <ul>{filaOffline.map(venda => <li key={venda.chave}><strong>{venda.status === 'ERRO' ? 'Requer conferência' : 'Pendente de confirmação'}</strong><span>{moeda(venda.payload.valorPago)} · {venda.payload.formaPagamento} · {new Date(venda.criadoEm).toLocaleString('pt-BR')}</span><small>Chave {venda.chave}</small>{venda.erro && <p>HTTP {venda.httpStatus || '—'}: {venda.erro}. Não faça outra cobrança deste pagamento.</p>}</li>)}</ul>
+        <ul>{filaOffline.map(venda => <li key={venda.chave}><strong>{venda.status === 'ERRO' ? 'Requer conferência' : 'Pendente de confirmação'}</strong><span>{moeda(venda.payload.valorPago)} · {venda.payload.formaPagamento} · {dataHora(venda.criadoEm)}</span><small>Chave {venda.chave}</small>{venda.erro && <p>HTTP {venda.httpStatus || '—'}: {venda.erro}. Não faça outra cobrança deste pagamento.</p>}</li>)}</ul>
       </section>}
       {operacaoIndisponivel && <p className="aviso" role="status">O estado do caixa precisa ser confirmado. Clique em Atualizar antes de continuar.</p>}
       {carrinhoDesatualizado && <p className="aviso" role="alert">Este carrinho pertence ao turno #{carrinho.caixaId}, que não está mais aberto. Descarte o rascunho para iniciar outro.</p>}
-      {produtosAdmin ? <PainelProdutos ocupado={bloqueado} sessaoEncerrada={sessaoEncerrada}/>
-        : historicoVendas ? <PainelHistoricoVendas sessaoEncerrada={sessaoEncerrada}/>
-        : relatorios ? <PainelRelatorios sessaoEncerrada={sessaoEncerrada}/>
+      {produtosAdmin ? <PainelProdutosMemo ocupado={bloqueado} sessaoEncerrada={sessaoEncerrada}/>
+        : historicoVendas ? <PainelHistoricoMemo usuario={usuario} sessaoEncerrada={sessaoEncerrada}/>
+        : relatorios ? <PainelRelatoriosMemo sessaoEncerrada={sessaoEncerrada}/>
         : gestao && (!caixa || !carrinho) ? <p role="status">Consultando o turno…</p>
         : gestao ? <PainelCaixa usuario={usuario} caixa={caixa} itens={itens} pendente={pendenciaCaixa}
           setPendente={setPendenciaCaixa} ocupado={bloqueado} disponivel={!operacaoIndisponivel} executar={executar} atualizarTerminal={carregarOperacao}

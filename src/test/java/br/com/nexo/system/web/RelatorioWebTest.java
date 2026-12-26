@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
 
 import br.com.nexo.system.domain.Usuario;
 import br.com.nexo.system.repository.MovimentacaoCaixaRepository;
@@ -14,6 +15,8 @@ import br.com.nexo.system.service.RelatorioService;
 import br.com.nexo.system.service.RelatorioWebService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -27,14 +30,15 @@ class RelatorioWebTest {
         var service = new RelatorioWebService(relatorioService, movimentos);
         LocalDate inicio = LocalDate.of(2026, 12, 1);
         LocalDate fim = LocalDate.of(2026, 12, 24);
-        var inicioInclusivo = inicio.atStartOfDay();
-        var fimExclusivo = fim.plusDays(1).atStartOfDay();
+        var zona = ZoneId.of("America/Sao_Paulo");
+        var inicioInclusivo = inicio.atStartOfDay(zona).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        var fimExclusivo = fim.plusDays(1).atStartOfDay(zona).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         when(vendas.somarFaturamento(inicioInclusivo, fimExclusivo, 7L)).thenReturn(new BigDecimal("120.00"));
         when(vendas.contarVendasConcluidas(inicioInclusivo, fimExclusivo, 7L)).thenReturn(3L);
         when(vendas.resumirPorFormaPagamento(inicioInclusivo, fimExclusivo, 7L)).thenReturn(List.of(
                 new Object[] {"DINHEIRO", 2L, new BigDecimal("80.00")},
                 new Object[] {"PIX", 1L, new BigDecimal("40.00")}));
-        when(vendas.rankingProdutos(inicioInclusivo, fimExclusivo, 7L,
+        when(vendas.rankingProdutos(eq(inicioInclusivo), eq(fimExclusivo), eq(7L),
                 org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
         when(movimentos.resumirPorPeriodo(inicioInclusivo, fimExclusivo, 7L)).thenReturn(List.of(
                 new Object[] {"SUPRIMENTO", 2L, new BigDecimal("30.00")},

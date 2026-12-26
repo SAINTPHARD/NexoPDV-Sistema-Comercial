@@ -87,6 +87,7 @@ public class WebSecurityConfig {
                                 "/api/v1/caixa/*/fechamento",
                                 "/api/v1/carrinho/itens",
                                 "/api/v1/vendas/finalizacao").hasAnyRole("ADMIN", "OPERADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vendas/*/cancelamento").hasRole("ADMIN")
                         // Gestão administrativa de produtos restrita a ADMIN
                         .requestMatchers(HttpMethod.POST, "/api/v1/produtos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/produtos/*").hasRole("ADMIN")

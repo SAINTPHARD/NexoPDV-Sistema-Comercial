@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
-import { moeda, mensagemErro } from './format.js'
+import { moeda, mensagemErro, dataHora } from './format.js'
 import { centavosCaixa, diferencaContagem, montarMovimento, montarFechamento,
   guardarOperacaoCaixa, apagarOperacaoCaixa } from './caixa.js'
 
-const dataHora = v => v ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(v)) : '—'
 const formaLabel = { DINHEIRO: 'Dinheiro', PIX: 'PIX', 'CARTÃO DE DÉBITO': 'Débito', 'CARTÃO DE CRÉDITO': 'Crédito' }
 const valorOuTraco = v => v == null ? '—' : moeda(v)
 

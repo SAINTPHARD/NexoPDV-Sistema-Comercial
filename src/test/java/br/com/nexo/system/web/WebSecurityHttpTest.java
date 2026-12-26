@@ -69,6 +69,27 @@ class WebSecurityHttpTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test void csrfPublicoAceitaOriginVercelComCredenciais() throws Exception {
+        mvc.perform(get("/api/v1/csrf").header("Origin", "https://preview-123.vercel.app"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://preview-123.vercel.app"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test void operadorNaoAcessaMutacoesAdministrativasPorChamadaDireta() throws Exception {
+        MockHttpSession sessao = loginValido("caixa", "senha-teste-http");
+        var csrf = mvc.perform(get("/api/v1/csrf").session(sessao)).andReturn();
+        String header = JsonPath.read(csrf.getResponse().getContentAsString(), "$.headerName");
+        String token = JsonPath.read(csrf.getResponse().getContentAsString(), "$.token");
+
+        mvc.perform(post("/api/v1/vendas/41/cancelamento").session(sessao).header(header, token)
+                        .contentType("application/json").content("{\"motivo\":\"teste\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/v1/produtos/2/status").session(sessao).header(header, token)
+                        .contentType("application/json").content("{\"ativo\":false}"))
+                .andExpect(status().isForbidden());
+    }
+
     @Test void credenciaisInvalidasUsamErroJsonSemDesafioBasic() throws Exception {
         var csrf = mvc.perform(get("/api/v1/csrf")).andReturn();
         MockHttpSession sessao = (MockHttpSession) csrf.getRequest().getSession(false);

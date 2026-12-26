@@ -14,6 +14,7 @@ export function PainelProdutos({ ocupado, sessaoEncerrada }) {
   const [formulario, setFormulario] = useState(produtoVazio)
   const [produtoEditado, setProdutoEditado] = useState(null)
   const [reposicao, setReposicao] = useState(null)
+  const [confirmacaoStatus, setConfirmacaoStatus] = useState(null)
   const [quantidadeEntrada, setQuantidadeEntrada] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
@@ -118,13 +119,18 @@ export function PainelProdutos({ ocupado, sessaoEncerrada }) {
   async function alterarStatus(produto) {
     if (salvando || ocupado) return
     const ativo = !produto.ativo
-    const acao = ativo ? 'reativar' : 'inativar'
-    if (!window.confirm(`Deseja ${acao} o produto "${produto.descricao}"?`)) return
+    setConfirmacaoStatus({ produto, ativo })
+  }
+
+  async function confirmarStatus() {
+    if (!confirmacaoStatus || salvando || ocupado) return
+    const { produto, ativo } = confirmacaoStatus
     setSalvando(true)
     setErro('')
     setMensagem('')
     try {
       await api.atualizarStatusProduto(produto.id, ativo)
+      setConfirmacaoStatus(null)
       setMensagem(`Produto ${ativo ? 'reativado' : 'inativado'}: ${produto.descricao}.`)
       await carregar(termo)
     } catch (e) {
@@ -136,6 +142,14 @@ export function PainelProdutos({ ocupado, sessaoEncerrada }) {
   }
 
   return <section className="gestao-produtos" aria-label="Gestão de produtos">
+    {confirmacaoStatus && <div className="modal-fundo" onMouseDown={e => { if (e.target === e.currentTarget && !salvando) setConfirmacaoStatus(null) }}>
+      <section className="modal-confirmacao" role="dialog" aria-modal="true" aria-labelledby="titulo-confirmacao-status">
+        <h2 id="titulo-confirmacao-status">{confirmacaoStatus.ativo ? 'Reativar produto' : 'Inativar produto'}</h2>
+        <p>Deseja {confirmacaoStatus.ativo ? 'reativar' : 'inativar'} “{confirmacaoStatus.produto.descricao}”?</p>
+        <div className="acoes-modal"><button type="button" className="secundario" disabled={salvando} onClick={() => setConfirmacaoStatus(null)}>Voltar</button>
+          <button type="button" className="principal" disabled={salvando || ocupado} onClick={confirmarStatus}>{salvando ? 'Salvando…' : 'Confirmar'}</button></div>
+      </section>
+    </div>}
     <div className="gestao-topo">
       <div><h2>Gestão de produtos</h2><p>Cadastre, edite e reponha o estoque do catálogo ativo.</p></div>
       <button className="principal" onClick={novoProduto} disabled={ocupado || salvando}>Novo produto</button>

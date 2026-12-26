@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import { api } from './api.js'
-import { mensagemErro, moeda, quantidade } from './format.js'
+import { mensagemErro, moeda, quantidade, dataHora } from './format.js'
 
-const dataHora = valor => valor
-  ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(valor))
-  : '—'
-
-export function PainelHistoricoVendas({ sessaoEncerrada }) {
+export function PainelHistoricoVendas({ usuario, sessaoEncerrada }) {
   const [filtros, setFiltros] = useState({ vendaId: '', inicio: '', fim: '' })
   const [vendas, setVendas] = useState([])
   const [selecionada, setSelecionada] = useState(null)
   const [estado, setEstado] = useState('carregando')
   const [erro, setErro] = useState('')
+  const [cancelar, setCancelar] = useState(null)
+  const [motivo, setMotivo] = useState('')
+  const [cancelando, setCancelando] = useState(false)
 
   async function carregar(consulta = filtros) {
     setEstado('carregando')
@@ -43,9 +42,37 @@ export function PainelHistoricoVendas({ sessaoEncerrada }) {
     carregar(vazio)
   }
 
+  async function confirmarCancelamento(evento) {
+    evento.preventDefault()
+    if (!cancelar || cancelando || !motivo.trim()) return
+    setCancelando(true)
+    setErro('')
+    try {
+      await api.cancelarVenda(cancelar.id, motivo.trim())
+      setCancelar(null)
+      setMotivo('')
+      await carregar()
+    } catch (e) {
+      if (e.status === 401) sessaoEncerrada()
+      else setErro(mensagemErro(e, 'operacao'))
+    } finally {
+      setCancelando(false)
+    }
+  }
+
   const vendaSelecionada = vendas.find(venda => venda.id === selecionada)
 
   return <section className="historico-vendas" aria-label="Histórico de vendas">
+    {cancelar && <div className="modal-fundo">
+      <form className="modal-confirmacao" role="dialog" aria-modal="true" aria-labelledby="titulo-cancelar-venda" onSubmit={confirmarCancelamento}>
+        <h2 id="titulo-cancelar-venda">Cancelar venda #{cancelar.id}</h2>
+        <p>O estoque será devolvido e a venda permanecerá no histórico como cancelada.</p>
+        <label htmlFor="motivo-cancelamento">Motivo obrigatório</label>
+        <textarea id="motivo-cancelamento" value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500} rows={4} required autoFocus disabled={cancelando}/>
+        <div className="acoes-modal"><button type="button" className="secundario" disabled={cancelando} onClick={() => setCancelar(null)}>Voltar</button>
+          <button type="submit" className="principal" disabled={cancelando || !motivo.trim()}>{cancelando ? 'Cancelando…' : 'Confirmar cancelamento'}</button></div>
+      </form>
+    </div>}
     <div className="gestao-topo">
       <div><h2>Histórico de vendas</h2><p>Consulta de vendas registradas e itens persistidos.</p></div>
     </div>
@@ -74,6 +101,8 @@ export function PainelHistoricoVendas({ sessaoEncerrada }) {
             </section>
             {vendaSelecionada && <section className="painel detalhes-historico">
               <div className="painel-titulo"><div><h3>Venda #{vendaSelecionada.id}</h3><p>{dataHora(vendaSelecionada.dataHora)} · {vendaSelecionada.status}</p></div></div>
+              {usuario?.perfil === 'ADMIN' && vendaSelecionada.status === 'CONCLUIDA' && <div className="acoes-detalhe-venda"><button type="button" className="secundario" onClick={() => { setMotivo(''); setCancelar(vendaSelecionada) }}>Cancelar venda</button></div>}
+              {vendaSelecionada.cancelamentoMotivo && <p className="motivo-cancelamento">Motivo do cancelamento: {vendaSelecionada.cancelamentoMotivo}</p>}
               <div className="resumo-pagamento-historico"><span>Pagamento <strong>{vendaSelecionada.formaPagamento}</strong></span><span>Total <strong>{moeda(vendaSelecionada.valorTotal)}</strong></span><span>Recebido <strong>{moeda(vendaSelecionada.valorPago)}</strong></span><span>Troco <strong>{moeda(vendaSelecionada.troco)}</strong></span></div>
               <div className="tabela-scroll"><table className="tabela-itens-historico"><thead><tr><th>Produto</th><th>Quantidade</th><th className="numero">Unitário</th><th className="numero">Subtotal</th></tr></thead><tbody>
                 {vendaSelecionada.itens.map(item => <tr key={item.id}><td><strong>{item.descricao || 'Produto'}</strong><small className="codigo">{item.codigo || ''}</small></td><td>{quantidade(item.quantidade)}</td><td className="numero">{moeda(item.precoUnitario)}</td><td className="numero preco">{moeda(item.subtotal)}</td></tr>)}

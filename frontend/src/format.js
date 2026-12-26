@@ -3,6 +3,20 @@ const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
 
 export const moeda = value => brl.format(Number(value))
 export const quantidade = value => decimal.format(Number(value))
+const apiHost = (() => {
+  try { return new URL(import.meta.env?.VITE_API_URL || 'http://localhost').hostname.toLowerCase() }
+  catch { return 'localhost' }
+})()
+export const servidorAmbiente = ['localhost', '127.0.0.1', '::1'].includes(apiHost) ? 'Servidor local' : 'Servidor cloud'
+
+export function dataHora(value) {
+  if (!value) return '—'
+  const texto = String(value)
+  const utc = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(texto) ? texto : texto + 'Z'
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
+  }).format(new Date(utc))
+}
 
 export function mensagemErro(error, operacao) {
   if (error.status === 401 && operacao === 'login') return 'Usuário ou senha inválidos, ou conta inativa.'

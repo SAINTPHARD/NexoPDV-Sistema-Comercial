@@ -182,6 +182,31 @@
 @media(max-width:850px){.relatorios-tabelas{grid-template-columns:1fr}}
 @media(max-width:550px){.relatorios-web{gap:14px}.kpis-relatorio{grid-template-columns:1fr 1fr;gap:9px}.kpi-relatorio{padding:14px}.relatorios-tabelas{gap:14px}}
 
+.modal-fundo{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:#102c39a8}
+.modal-confirmacao{width:min(480px,100%);display:grid;gap:14px;padding:24px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 18px 60px #102c3940}
+.modal-confirmacao p{color:var(--muted)}
+.modal-confirmacao label{font-size:13px;font-weight:650}
+.modal-confirmacao textarea{width:100%;resize:vertical;border:1px solid #aebec5;border-radius:9px;padding:12px;color:#17333e;font:inherit}
+.acoes-modal{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.acoes-detalhe-venda{display:flex;justify-content:flex-end;padding:0 24px 16px}
+.motivo-cancelamento{margin:0 24px 16px;padding:12px 14px;border-radius:8px;background:#fff7e8;color:#644f1e;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:550px){
+  .tabela-admin-produtos{display:block;width:100%;min-width:0}
+  .tabela-admin-produtos thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .tabela-admin-produtos tbody{display:grid;gap:10px;padding:0 12px 14px}
+  .tabela-admin-produtos tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .tabela-admin-produtos tbody tr:hover{background:#fff}
+  .tabela-admin-produtos td{min-width:0;padding:10px 12px;border:0}
+  .tabela-admin-produtos td:first-child{grid-column:1/-1;border-bottom:1px solid #edf1f3}
+  .tabela-admin-produtos td:nth-child(2):before{content:'Estoque ';display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+  .tabela-admin-produtos td:nth-child(3):before{content:'Preço ';display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+  .tabela-admin-produtos td:nth-child(4){grid-column:1/-1;border-top:1px solid #edf1f3}
+  .acoes-produto{justify-content:stretch;flex-wrap:wrap}
+  .acoes-produto button{flex:1}
+  .acoes-detalhe-venda{padding-left:16px;padding-right:16px}
+  .motivo-cancelamento{margin-left:16px;margin-right:16px}
+}
+
 .usuario{flex-wrap:wrap;justify-content:flex-end}
 .status-rede{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}
 .status-rede>span{width:8px;height:8px;border-radius:50%;background:#23806f}

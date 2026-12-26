@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.text.NumberFormat;
 import java.util.List;
@@ -68,6 +70,27 @@ public class RelatorioService {
                 .toList();
         List<RankingProdutoRow> produtos = vendaRepository
                 .rankingProdutos(inicioPeriodo, fimPeriodoExclusivo, operadorId, PageRequest.of(0, 10)).stream()
+                .map(row -> new RankingProdutoRow((String) row[0], (String) row[1], decimal(row[2]), decimal(row[3])))
+                .toList();
+        return new DashboardResumo(faturamento, totalVendas, ticketMedio, pagamentos, produtos);
+    }
+
+    /** Usa dias civis de SÃ£o Paulo e limites UTC para as consultas do perfil web. */
+    public DashboardResumo gerarDashboardWeb(LocalDate inicio, LocalDate fim, Long operadorId) {
+        if (inicio == null || fim == null || fim.isBefore(inicio) || LocalDate.MAX.equals(fim)) {
+            throw new IllegalArgumentException("Informe um intervalo de datas vÃ¡lido.");
+        }
+        ZoneId saoPaulo = ZoneId.of("America/Sao_Paulo");
+        LocalDateTime inicioUtc = inicio.atStartOfDay(saoPaulo).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        LocalDateTime fimUtc = fim.plusDays(1).atStartOfDay(saoPaulo).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        BigDecimal faturamento = vendaRepository.somarFaturamento(inicioUtc, fimUtc, operadorId);
+        long totalVendas = vendaRepository.contarVendasConcluidas(inicioUtc, fimUtc, operadorId);
+        BigDecimal ticketMedio = totalVendas == 0 ? BigDecimal.ZERO.setScale(2)
+                : faturamento.divide(BigDecimal.valueOf(totalVendas), 2, RoundingMode.HALF_UP);
+        List<ResumoPagamentoRow> pagamentos = vendaRepository.resumirPorFormaPagamento(inicioUtc, fimUtc, operadorId).stream()
+                .map(row -> new ResumoPagamentoRow((String) row[0], ((Number) row[1]).longValue(), decimal(row[2])))
+                .toList();
+        List<RankingProdutoRow> produtos = vendaRepository.rankingProdutos(inicioUtc, fimUtc, operadorId, PageRequest.of(0, 10)).stream()
                 .map(row -> new RankingProdutoRow((String) row[0], (String) row[1], decimal(row[2]), decimal(row[3])))
                 .toList();
         return new DashboardResumo(faturamento, totalVendas, ticketMedio, pagamentos, produtos);

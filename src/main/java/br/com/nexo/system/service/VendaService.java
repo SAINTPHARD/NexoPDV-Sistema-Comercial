@@ -10,12 +10,16 @@ import br.com.nexo.system.repository.ProdutoRepository;
 import br.com.nexo.system.repository.VendaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,8 +58,9 @@ public class VendaService {
         if (LocalDate.MAX.equals(fim)) {
             throw new IllegalArgumentException("A data final está fora do intervalo permitido.");
         }
-        LocalDateTime inicioInclusivo = inicio == null ? null : inicio.atStartOfDay();
-        LocalDateTime fimExclusivo = fim == null ? null : fim.plusDays(1).atStartOfDay();
+        ZoneId saoPaulo = ZoneId.of("America/Sao_Paulo");
+        LocalDateTime inicioInclusivo = inicio == null ? null : inicio.atStartOfDay(saoPaulo).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        LocalDateTime fimExclusivo = fim == null ? null : fim.plusDays(1).atStartOfDay(saoPaulo).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         var ids = vendaRepository.findIdsHistoricoWeb(vendaId, inicioInclusivo, fimExclusivo,
                 operadorId, PageRequest.of(0, 50));
         return ids.isEmpty() ? List.of() : vendaRepository.findVendasComItens(ids).stream()
@@ -75,6 +80,35 @@ public class VendaService {
     }
 
     /** Consulta durável, inclusive após reinício do servidor ou encerramento do turno. */
+    @Transactional
+    public VendaHistoricoDto cancelarVendaWeb(Long vendaId, String motivo, Long operadorId) {
+        authService.exigirUsuarioAtivo(operadorId);
+        if (vendaId == null || vendaId <= 0) throw new IllegalArgumentException("Informe uma venda vÃ¡lida.");
+        String justificativa = motivo == null ? "" : motivo.trim();
+        if (justificativa.isEmpty() || justificativa.length() > 500) {
+            throw new IllegalArgumentException("Informe um motivo de cancelamento com atÃ© 500 caracteres.");
+        }
+        Venda venda = vendaRepository.bloquearPorId(vendaId)
+                .orElseThrow(() -> new IllegalArgumentException("Venda nÃ£o encontrada."));
+        if (!"CONCLUIDA".equals(venda.getStatus())) {
+            throw new IllegalStateException("Somente vendas concluÃ­das podem ser canceladas.");
+        }
+
+        if (venda.getItens().stream().anyMatch(item -> item.getProduto() == null)) {
+            throw new IllegalStateException("HÃ¡ item sem produto associado; o estoque nÃ£o pode ser restaurado com seguranÃ§a.");
+        }
+        Map<Long, BigDecimal> quantidades = venda.getItens().stream()
+                .collect(Collectors.toMap(item -> item.getProduto().getId(), ItemVenda::getQuantidade, BigDecimal::add));
+        quantidades.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entrada -> {
+            Produto produto = produtoRepository.bloquearPorId(entrada.getKey())
+                    .orElseThrow(() -> new IllegalStateException("Produto da venda nÃ£o encontrado para devoluÃ§Ã£o ao estoque."));
+            produto.setEstoqueAtual(produto.getEstoqueAtual().add(entrada.getValue()));
+        });
+        venda.cancelar(justificativa, LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS), operadorId);
+        vendaRepository.saveAndFlush(venda);
+        return VendaHistoricoDto.de(venda);
+    }
+
     @Transactional(readOnly = true)
     public Optional<VendaConfirmada> consultarConfirmacao(UUID chave, Long operadorId) {
         authService.exigirUsuarioAtivo(operadorId);
@@ -151,7 +185,8 @@ public class VendaService {
                                   String documento, Usuario operador, Caixa caixa, FinalizacaoVenda dados) {
         if (linhas == null || linhas.isEmpty()) throw new IllegalArgumentException("A venda precisa ter pelo menos um item.");
         Venda venda = new Venda();
-        venda.setDataHora(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));
+        venda.setDataHora((dados == null ? LocalDateTime.now() : LocalDateTime.now(ZoneOffset.UTC))
+                .truncatedTo(ChronoUnit.MICROS));
         venda.setCaixaId(caixa.getId());
         venda.setFormaPagamento(pagamento.descricao());
         venda.setCpfCliente(documento);

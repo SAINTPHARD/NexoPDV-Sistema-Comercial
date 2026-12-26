@@ -38,10 +38,14 @@ public class Caixa { // Representa um turno operacional.
 
     @Column(name = "chave_fechamento")
     private UUID chaveFechamento;
+    @Column(name = "chave_abertura")
+    private UUID chaveAbertura;
     @Column(name = "versao_fechamento", length = 64)
     private String versaoFechamento;
 
     public UUID getChaveFechamento() { return chaveFechamento; }
+    public UUID getChaveAbertura() { return chaveAbertura; }
+    public void setChaveAbertura(UUID chave) { chaveAbertura = chave; }
     public String getVersaoFechamento() { return versaoFechamento; }
     public void registrarFechamentoWeb(UUID chave, String versao) {
         chaveFechamento = chave;

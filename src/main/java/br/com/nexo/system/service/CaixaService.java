@@ -11,6 +11,7 @@ import br.com.nexo.system.repository.VendaRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -64,6 +65,27 @@ public class CaixaService {
         return abrirCaixaInterno(valorInicial, authService.exigirUsuarioAtivo(operadorId).getId());
     }
 
+    @Transactional
+    public Caixa abrirCaixaWeb(BigDecimal valorInicial, Long operadorId, UUID chave) {
+        if (chave == null) throw new IllegalArgumentException("Informe a chave da abertura do caixa.");
+        Long operador = authService.exigirUsuarioAtivo(operadorId).getId();
+        BigDecimal inicial = validarValor(valorInicial, true);
+        var anterior = caixaRepository.findByChaveAbertura(chave);
+        if (anterior.isPresent()) return validarRepeticaoAbertura(anterior.get(), operador, inicial);
+        Caixa caixa = abrirCaixaInterno(inicial, operador);
+        caixa.setDataAbertura(LocalDateTime.now(ZoneOffset.UTC));
+        caixa.setChaveAbertura(chave);
+        return caixaRepository.saveAndFlush(caixa);
+    }
+
+    private static Caixa validarRepeticaoAbertura(Caixa anterior, Long operador, BigDecimal inicial) {
+        if (!Objects.equals(anterior.getOperadorAberturaId(), operador)
+                || anterior.getValorInicial().compareTo(inicial) != 0) {
+            throw new IllegalStateException("Esta chave jÃ¡ pertence a outra abertura de caixa.");
+        }
+        return anterior;
+    }
+
     private Caixa abrirCaixaInterno(BigDecimal valorInicial, Long operador) {
         BigDecimal inicial = validarValor(valorInicial, true);
         if (caixaRepository.bloquearCaixaAberto().isPresent()) throw new IllegalStateException("Já existe um caixa aberto.");
@@ -78,7 +100,8 @@ public class CaixaService {
         } catch (DataIntegrityViolationException erro) {
             for (Throwable causa = erro; causa != null; causa = causa.getCause()) {
                 if (causa instanceof ConstraintViolationException violacao
-                        && "ux_caixa_aberto_unico".equals(violacao.getConstraintName())) {
+                        && ("ux_caixa_aberto_unico".equals(violacao.getConstraintName())
+                        || (violacao.getConstraintName() == null && "23505".equals(violacao.getSQLState())))) {
                     throw new IllegalStateException("Já existe um caixa aberto.", erro);
                 }
             }
@@ -129,7 +152,8 @@ public class CaixaService {
         movimento.setTipo(tipo);
         movimento.setValor(valor);
         movimento.setObservacao(motivo);
-        movimento.setDataHora(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));
+        movimento.setDataHora((chave == null ? LocalDateTime.now() : LocalDateTime.now(ZoneOffset.UTC))
+                .truncatedTo(ChronoUnit.MICROS));
         movimento.setOperadorId(operador);
         movimento.setChaveOperacao(chave);
         return movimentacaoRepository.saveAndFlush(movimento);
@@ -205,7 +229,7 @@ public class CaixaService {
         exigirAberto(caixa);
         ResumoTurnoDto atual = resumoWeb(caixa);
         if (!versao.equals(atual.versao())) throw new IllegalStateException("O turno mudou durante a conferência. Abra uma nova prévia.");
-        ResumoFechamento resumo = montarResumo(caixa, LocalDateTime.now().truncatedTo(ChronoUnit.MICROS), contado);
+        ResumoFechamento resumo = montarResumo(caixa, LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS), contado);
         encerrar(caixa, resumo, contado, operador, chave, versao);
         return resumoWeb(caixa);
     }

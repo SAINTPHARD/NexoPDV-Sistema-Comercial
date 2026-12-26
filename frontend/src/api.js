@@ -18,7 +18,11 @@ export class ApiError extends Error {
 
 export const falhaDeRede = erro => erro instanceof TypeError && !erro.status
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '')
+
+function invalidarCatalogo() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nexo:catalogo-invalidado'))
+}
 
 async function request(path, options = {}) {
   const response = await fetch(API_BASE_URL + '/api/v1' + path, {
@@ -45,7 +49,7 @@ async function alterar(method, path, body, json = false) {
 const sincronizarFila = criarSincronizador({
   listar: listarVendasPendentes,
   consultar: chave => request('/vendas/finalizacao/' + encodeURIComponent(chave)),
-  enviar: payload => alterar('POST', '/vendas/finalizacao', payload, true),
+  enviar: async payload => { const venda = await alterar('POST', '/vendas/finalizacao', payload, true); invalidarCatalogo(); return venda },
   corresponde: confirmacaoCorresponde,
   remover: removerVendaPendente,
   marcarErro: marcarVendaComErro
@@ -62,11 +66,12 @@ export const api = {
     }
     return produtos
   },
-  criarProduto: produto => alterar('POST', '/produtos', produto, true),
-  atualizarProduto: (id, produto) => alterar('PUT', '/produtos/' + encodeURIComponent(id), produto, true),
-  reporEstoqueProduto: (id, quantidade) => alterar('PATCH', '/produtos/' + encodeURIComponent(id) + '/estoque', { quantidade }, true),
+  criarProduto: async produto => { const resposta = await alterar('POST', '/produtos', produto, true); invalidarCatalogo(); return resposta },
+  atualizarProduto: async (id, produto) => { const resposta = await alterar('PUT', '/produtos/' + encodeURIComponent(id), produto, true); invalidarCatalogo(); return resposta },
+  reporEstoqueProduto: async (id, quantidade) => { const resposta = await alterar('PATCH', '/produtos/' + encodeURIComponent(id) + '/estoque', { quantidade }, true); invalidarCatalogo(); return resposta },
   atualizarStatusProduto: async (id, ativo) => {
     const resultado = await alterar('PATCH', '/produtos/' + encodeURIComponent(id) + '/status', { ativo }, true)
+    invalidarCatalogo()
     try { await atualizarStatusProdutoCache(id, ativo) } catch { /* A próxima consulta online atualiza o cache. */ }
     return resultado
   },
@@ -77,13 +82,13 @@ export const api = {
     alterar('POST', '/caixa/' + encodeURIComponent(caixaId) + '/movimentacoes', { chave, tipo, valor, observacao }, true),
   fecharCaixa: ({ caixaId, chave, versao, valorContado }) =>
     alterar('POST', '/caixa/' + encodeURIComponent(caixaId) + '/fechamento', { chave, versao, valorContado }, true),
-  abrirCaixa: valorInicial => alterar('POST', '/caixa/abertura', { valorInicial }, true),
+  abrirCaixa: ({ chave, valorInicial }) => alterar('POST', '/caixa/abertura', { chave, valorInicial }, true),
   adicionarItem: entrada => alterar('POST', '/carrinho/itens', entrada, true),
   removerItem: (numero, versao) => alterar('DELETE', '/carrinho/itens/' + encodeURIComponent(numero) + '?' + new URLSearchParams({ versao })),
   limparCarrinho: versao => alterar('DELETE', '/carrinho?' + new URLSearchParams({ versao })),
-  finalizarVenda: dados => alterar('POST', '/vendas/finalizacao', dados, true),
+  finalizarVenda: async dados => { const venda = await alterar('POST', '/vendas/finalizacao', dados, true); invalidarCatalogo(); return venda },
   sincronizarVendasPendentes: operadorId => sincronizarFila(operadorId),
-  consultarVenda: chave => request('/vendas/finalizacao/' + encodeURIComponent(chave)),
+  consultarVenda: async chave => { const venda = await request('/vendas/finalizacao/' + encodeURIComponent(chave)); if (venda.status === 'CONCLUIDA') invalidarCatalogo(); return venda },
   historicoVendas: filtros => {
     const parametros = new URLSearchParams()
     for (const [chave, valor] of Object.entries(filtros || {})) {
@@ -92,5 +97,7 @@ export const api = {
     const query = parametros.toString()
     return request('/vendas' + (query ? '?' + query : ''))
   },
+  cancelarVenda: (id, motivo) => alterar('POST', '/vendas/' + encodeURIComponent(id) + '/cancelamento', { motivo }, true)
+    .then(venda => { invalidarCatalogo(); return venda }),
   relatorioVendasCaixa: (inicio, fim) => request('/relatorios/vendas-caixa?' + new URLSearchParams({ inicio, fim }))
 }

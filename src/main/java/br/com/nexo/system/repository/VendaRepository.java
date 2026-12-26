@@ -5,6 +5,8 @@ import java.time.LocalDateTime; // Define o início do período de vendas.
 import java.util.List; // Representa as vendas carregadas.
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 import org.springframework.data.domain.Pageable; // Limita a janela do histórico.
 import org.springframework.data.jpa.repository.JpaRepository; // Fornece operações JPA.
@@ -15,6 +17,10 @@ import br.com.nexo.system.domain.Venda; // Importa a entidade de venda.
 
 /** Repositório Spring Data para operações CRUD e totais de venda. */
 public interface VendaRepository extends JpaRepository<Venda, Long> { // Reúne consultas de vendas.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Venda v WHERE v.id = :id")
+    Optional<Venda> bloquearPorId(@Param("id") Long id);
+
     @Query("SELECT COALESCE(SUM(v.valorTotal), 0) FROM Venda v WHERE v.status = 'CONCLUIDA' "
             + "AND v.dataHora >= :inicio AND v.dataHora < :fimExclusivo "
             + "AND (CAST(:operadorId AS long) IS NULL OR v.operadorId = :operadorId)")

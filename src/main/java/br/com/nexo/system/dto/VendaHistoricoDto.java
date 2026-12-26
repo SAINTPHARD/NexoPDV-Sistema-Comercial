@@ -9,6 +9,7 @@ import java.util.List;
 /** Visão de histórico sem documento do cliente ou identidade do operador. */
 public record VendaHistoricoDto(Long id, LocalDateTime dataHora, String status, String formaPagamento,
                                 BigDecimal valorTotal, BigDecimal valorPago, BigDecimal troco,
+                                String cancelamentoMotivo, LocalDateTime canceladaEm, Long canceladaPorId,
                                 List<Item> itens) {
     public VendaHistoricoDto {
         itens = List.copyOf(itens);
@@ -17,7 +18,8 @@ public record VendaHistoricoDto(Long id, LocalDateTime dataHora, String status, 
     public static VendaHistoricoDto de(Venda venda) {
         List<Item> itens = venda.getItens().stream().map(VendaHistoricoDto::item).toList();
         return new VendaHistoricoDto(venda.getId(), venda.getDataHora(), venda.getStatus(),
-                venda.getFormaPagamento(), venda.getValorTotal(), venda.getValorPago(), venda.getTroco(), itens);
+                venda.getFormaPagamento(), venda.getValorTotal(), venda.getValorPago(), venda.getTroco(),
+                venda.getCancelamentoMotivo(), venda.getCanceladaEm(), venda.getCanceladaPorId(), itens);
     }
 
     private static Item item(ItemVenda item) {

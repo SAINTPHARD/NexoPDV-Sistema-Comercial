@@ -20,6 +20,8 @@ import br.com.nexo.system.service.CaixaService;
 import br.com.nexo.system.service.VendaService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,8 +38,11 @@ class VendaHistoricoWebTest {
         LocalDate inicio = LocalDate.of(2026, 12, 1);
         LocalDate fim = LocalDate.of(2026, 12, 24);
         Venda venda = vendaDeTeste();
-        when(vendas.findIdsHistoricoWeb(eq(18L), eq(inicio.atStartOfDay()),
-                eq(fim.plusDays(1).atStartOfDay()), eq(7L), eq(PageRequest.of(0, 50))))
+        var zona = ZoneId.of("America/Sao_Paulo");
+        var inicioUtc = inicio.atStartOfDay(zona).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        var fimUtc = fim.plusDays(1).atStartOfDay(zona).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        when(vendas.findIdsHistoricoWeb(eq(18L), eq(inicioUtc),
+                eq(fimUtc), eq(7L), eq(PageRequest.of(0, 50))))
                 .thenReturn(List.of(18L));
         when(vendas.findVendasComItens(List.of(18L))).thenReturn(List.of(venda));
 
@@ -52,7 +57,7 @@ class VendaHistoricoWebTest {
         assertFalse(campos.contains("cpfCliente"));
         assertFalse(campos.contains("operadorId"));
         assertFalse(campos.contains("operadorNome"));
-        verify(vendas).findIdsHistoricoWeb(18L, inicio.atStartOfDay(), fim.plusDays(1).atStartOfDay(),
+        verify(vendas).findIdsHistoricoWeb(18L, inicioUtc, fimUtc,
                 7L, PageRequest.of(0, 50));
     }
 

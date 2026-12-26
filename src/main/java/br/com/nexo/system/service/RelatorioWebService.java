@@ -5,6 +5,8 @@ import br.com.nexo.system.dto.RelatorioVendasCaixaDto.Movimento;
 import br.com.nexo.system.repository.MovimentacaoCaixaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +24,10 @@ public class RelatorioWebService {
     }
 
     public RelatorioVendasCaixaDto gerar(LocalDate inicio, LocalDate fim, Long operadorId) {
-        var vendas = relatorios.gerarDashboard(inicio, fim, operadorId);
-        var inicioPeriodo = inicio.atStartOfDay();
-        var fimPeriodoExclusivo = fim.plusDays(1).atStartOfDay();
+        var vendas = relatorios.gerarDashboardWeb(inicio, fim, operadorId);
+        var saoPaulo = ZoneId.of("America/Sao_Paulo");
+        var inicioPeriodo = inicio.atStartOfDay(saoPaulo).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        var fimPeriodoExclusivo = fim.plusDays(1).atStartOfDay(saoPaulo).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         List<Movimento> resumoMovimentos = movimentacoes.resumirPorPeriodo(inicioPeriodo, fimPeriodoExclusivo,
                         operadorId).stream()
                 .map(row -> new Movimento(String.valueOf(row[0]), ((Number) row[1]).longValue(), decimal(row[2])))
