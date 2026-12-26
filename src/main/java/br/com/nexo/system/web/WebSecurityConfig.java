@@ -2,18 +2,23 @@ package br.com.nexo.system.web;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.util.HttpSessionMutexListener;
 
 @Configuration
@@ -28,13 +33,30 @@ public class WebSecurityConfig {
     }
 
     @Bean
+    CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(List.of(
+                "https://frontend-six-beige-51.vercel.app",
+                "https://*.vercel.app",
+                "http://localhost:5173"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
+    @Bean
     SecurityFilterChain nexoWebSecurity(HttpSecurity http, WebUsuarioDetailsService usuarios,
                                         PasswordEncoder encoder) throws Exception {
         // Provedor de autenticação baseado no banco de dados (via WebUsuarioDetailsService + BCrypt/PasswordEncoder)
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(usuarios);
         provider.setPasswordEncoder(encoder);
 
-        http.authenticationProvider(provider)
+        http.cors(Customizer.withDefaults())
+                .authenticationProvider(provider)
                 // Desabilita HTTP Basic para evitar o pop-up nativo do navegador ao retornar 401
                 .httpBasic(AbstractHttpConfigurer::disable)
                 // Mantém proteção CSRF baseada na sessão HTTP (o frontend obtém o token em GET /api/v1/csrf)
