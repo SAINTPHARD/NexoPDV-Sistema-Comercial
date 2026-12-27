@@ -18,7 +18,7 @@ export class ApiError extends Error {
 
 export const falhaDeRede = erro => erro instanceof TypeError && !erro.status
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '')
 
 async function request(path, options = {}) {
   const response = await fetch(API_BASE_URL + '/api/v1' + path, {
@@ -77,7 +77,7 @@ export const api = {
     alterar('POST', '/caixa/' + encodeURIComponent(caixaId) + '/movimentacoes', { chave, tipo, valor, observacao }, true),
   fecharCaixa: ({ caixaId, chave, versao, valorContado }) =>
     alterar('POST', '/caixa/' + encodeURIComponent(caixaId) + '/fechamento', { chave, versao, valorContado }, true),
-  abrirCaixa: valorInicial => alterar('POST', '/caixa/abertura', { valorInicial }, true),
+  abrirCaixa: ({ chave, valorInicial }) => alterar('POST', '/caixa/abertura', { chave, valorInicial: String(valorInicial) }, true),
   adicionarItem: entrada => alterar('POST', '/carrinho/itens', entrada, true),
   removerItem: (numero, versao) => alterar('DELETE', '/carrinho/itens/' + encodeURIComponent(numero) + '?' + new URLSearchParams({ versao })),
   limparCarrinho: versao => alterar('DELETE', '/carrinho?' + new URLSearchParams({ versao })),

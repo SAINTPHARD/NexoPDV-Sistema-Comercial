@@ -308,7 +308,15 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   }
 
   async function repetirAbertura(dados) {
-    await api.abrirCaixa(dados)
+    try {
+      await api.abrirCaixa(dados)
+    } catch (e) {
+      if (e.status === 400) {
+        apagarOperacaoCaixa(usuario.id)
+        setPendenciaCaixa(null)
+      }
+      throw e
+    }
     apagarOperacaoCaixa(usuario.id)
     setPendenciaCaixa(null)
     await carregarOperacao()
