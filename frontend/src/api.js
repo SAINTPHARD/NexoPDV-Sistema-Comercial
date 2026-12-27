@@ -52,7 +52,7 @@ const sincronizarFila = criarSincronizador({
 })
 
 export const api = {
-  me: () => request('/me'),
+  me: () => request('/me', { signal: AbortSignal.timeout(60_000) }),
   login: (login, senha) => alterar('POST', '/login', new URLSearchParams({ username: login, password: senha })),
   logout: () => alterar('POST', '/logout'),
   produtos: async (q, signal, status = 'ATIVOS') => {
