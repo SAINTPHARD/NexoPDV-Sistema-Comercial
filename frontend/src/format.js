@@ -3,11 +3,17 @@ const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
 
 export const moeda = value => brl.format(Number(value))
 export const quantidade = value => decimal.format(Number(value))
-const apiHost = (() => {
-  try { return new URL(import.meta.env?.VITE_API_URL || 'http://localhost').hostname.toLowerCase() }
-  catch { return 'localhost' }
+const hostsLocais = ['localhost', '127.0.0.1', '::1']
+const hostnameAtual = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : 'localhost'
+const apiRemotaHttps = (() => {
+  try {
+    const url = new URL(import.meta.env?.VITE_API_URL || '')
+    return url.protocol === 'https:' && !hostsLocais.includes(url.hostname.toLowerCase())
+  } catch { return false }
 })()
-export const servidorAmbiente = ['localhost', '127.0.0.1', '::1'].includes(apiHost) ? 'Servidor local' : 'Servidor cloud'
+export const servidorAmbiente = !hostsLocais.includes(hostnameAtual) || apiRemotaHttps
+  ? 'Servidor cloud'
+  : 'Servidor local'
 
 export function dataHora(value) {
   if (!value) return '—'
