@@ -10,6 +10,8 @@ function App() {
   const [usuario, setUsuario] = useState(null)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [mostrarSenha, setMostrarSenha] = useState(false)
+  const [modal, setModal] = useState('')
   async function restaurar() {
     setEstado('carregando'); setErro('')
     try {
@@ -28,7 +30,7 @@ function App() {
     const form = new FormData(event.currentTarget)
     setOcupado(true); setErro('')
     try {
-      await api.login(String(form.get('login')).trim(), String(form.get('senha')))
+      await api.login(String(form.get('login')).trim(), String(form.get('senha')), form.get('lembrar') === 'on')
       setUsuario(await api.me()); setEstado('autenticado')
     } catch (e) {
       setErro(mensagemErro(e, 'login'))
@@ -47,8 +49,23 @@ function App() {
   }
   if (estado === 'carregando') return <main className="centro"><Marca/><p role="status">Verificando a sessÃ£oâ€¦</p></main>
   if (estado === 'indisponivel') return <main className="centro"><Marca/><section className="login-card"><h1>Servidor indisponÃ­vel</h1><p>Confira se a API Nexo e o PostgreSQL estÃ£o em execuÃ§Ã£o neste computador.</p><button className="principal" onClick={restaurar}>Tentar novamente</button></section></main>
-  if (estado === 'login') return <main className="entrada"><section className="entrada-lateral"><Marca/><div><p className="sobrelinha">NEXO COMERCIAL</p><h1>Seu comÃ©rcio,<br/>conectado Ã  operaÃ§Ã£o.</h1><p>Abra o caixa e prepare vendas diretamente pelo navegador, usando os dados do sistema local.</p></div><small>{servidorAmbiente}</small></section><section className="entrada-form"><div className="login-card"><h1>Entrar no Nexo</h1><p>Use uma conta ativa do seu PDV.</p><form onSubmit={entrar}><label htmlFor="login">UsuÃ¡rio</label><input id="login" name="login" autoComplete="username" maxLength={50} required autoFocus/><label htmlFor="senha">Senha</label><input id="senha" name="senha" type="password" autoComplete="current-password" required/><div role="alert" className={erro ? 'erro' : ''}>{erro}</div><button className="principal" disabled={ocupado}>{ocupado ? 'Entrandoâ€¦' : 'Entrar'}</button></form></div></section></main>
+  if (estado === 'login') return <main className="entrada"><section className="entrada-lateral"><Marca/><div><p className="sobrelinha">NEXO COMERCIAL</p><h1>Seu comércio,<br/>conectado à operação.</h1><p>Abra o caixa e prepare vendas diretamente pelo navegador, usando os dados do sistema local.</p></div><small>{servidorAmbiente}</small></section><section className="entrada-form"><div className="login-card"><h1>Entrar no Nexo</h1><p>Use uma conta ativa do seu PDV.</p><form onSubmit={entrar}><label htmlFor="login">Usuário</label><input id="login" name="login" autoComplete="username" maxLength={50} required autoFocus/><label htmlFor="senha">Senha</label><div className="campo-senha"><input id="senha" name="senha" type={mostrarSenha ? 'text' : 'password'} autoComplete="current-password" required/><button type="button" className="mostrar-senha" aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={mostrarSenha} onClick={() => setMostrarSenha(v => !v)}>{mostrarSenha ? '◉' : '◎'}</button></div><label className="lembrar"><input type="checkbox" name="lembrar"/> Permanecer conectado por 7 dias</label><div role="alert" className={erro ? 'erro' : ''}>{erro}</div><button className="principal" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</button></form><div className="login-links"><button type="button" className="link" onClick={() => setModal('senha')}>Esqueci minha senha</button><button type="button" className="secundario" onClick={() => setModal('conta')}>Solicitar / Criar conta</button></div></div></section>{modal && <ModalLogin tipo={modal} fechar={() => setModal('')} mostrarErro={setErro}/>}</main>
   return <Terminal usuario={usuario} sair={sair} ocupado={ocupado} erroSessao={erro} sessaoEncerrada={sessaoEncerrada}/>
+}
+
+function ModalLogin({ tipo, fechar, mostrarErro }) {
+  const [resultado, setResultado] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function enviar(event) {
+    event.preventDefault(); setBusy(true); setResultado('')
+    const dados = new FormData(event.currentTarget)
+    try {
+      const resposta = await api.solicitarConta({ nome: String(dados.get('nome')).trim(), login: String(dados.get('login')).trim(), senha: String(dados.get('senha')) })
+      setResultado(resposta.mensagem)
+    } catch (e) { setResultado(mensagemErro(e, 'login')) }
+    finally { setBusy(false) }
+  }
+  return <div className="modal-fundo" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) fechar() }}><section className="modal-cartao" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-login"><button className="fechar-modal" type="button" aria-label="Fechar" onClick={fechar}>×</button>{tipo === 'senha' ? <><h2 id="titulo-modal-login">Recuperar acesso</h2><p>Peça a redefinição de senha ao gerente ou administrador do PDV. Por segurança, este sistema não envia links por e-mail; um ADMIN pode definir uma senha temporária na área Usuários.</p><button className="principal" onClick={fechar}>Entendi</button></> : <><h2 id="titulo-modal-login">Solicitar ou criar conta</h2><p>Se ainda não existe administrador, a primeira conta vira ADMIN. Depois disso, novas contas ficam pendentes até a ativação por um administrador.</p>{resultado ? <div role="status" className="sucesso">{resultado}</div> : <form className="form-usuario" onSubmit={enviar}><label>Nome<input name="nome" required maxLength={120}/></label><label>Login<input name="login" required minLength={3} maxLength={50} autoComplete="username"/></label><label>Senha (mínimo 12 caracteres)<input name="senha" type="password" required minLength={12} maxLength={72} autoComplete="new-password"/></label><button className="principal" disabled={busy}>{busy ? 'Enviando…' : 'Enviar solicitação'}</button></form>}</>}</section></div>
 }
 
 createRoot(document.getElementById('root')).render(<App/>)

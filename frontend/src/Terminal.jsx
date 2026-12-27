@@ -6,6 +6,7 @@ import { PainelCaixa } from './PainelCaixa.jsx'
 import { PainelProdutos } from './PainelProdutos.jsx'
 import { PainelHistoricoVendas } from './PainelHistoricoVendas.jsx'
 import { PainelRelatorios } from './PainelRelatorios.jsx'
+import { PainelUsuarios } from './PainelUsuarios.jsx'
 import { lerOperacaoCaixa, guardarOperacaoCaixa, apagarOperacaoCaixa } from './caixa.js'
 import { lerTentativa, gravarTentativa, apagarTentativa, confirmacaoCorresponde } from './pagamento.js'
 import { buscarProdutosCache, listarVendasPendentes, guardarVendaPendente, removerVendaPendente, marcarVendaComErro } from './offline/db.js'
@@ -43,6 +44,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   const [produtosAdmin, setProdutosAdmin] = useState(false)
   const [historicoVendas, setHistoricoVendas] = useState(false)
   const [relatorios, setRelatorios] = useState(false)
+  const [usuariosAdmin, setUsuariosAdmin] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [vendasPendentes, setVendasPendentes] = useState(null)
   const [filaOffline, setFilaOffline] = useState([])
@@ -355,18 +357,19 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     <aside className="sidebar">
       <Marca/>
       <div className="sidebar-grupo"><span className="sobrelinha">Operação</span>
-        <button className={'nav-item ' + (!gestao && !produtosAdmin && !historicoVendas && !relatorios ? 'nav-atual' : '')} aria-current={!gestao && !produtosAdmin && !historicoVendas && !relatorios ? 'page' : undefined} disabled={bloqueado || !!pendenciaCaixa} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false) }}>Frente de caixa</button>
-        <button className={'nav-item ' + (gestao ? 'nav-atual' : '')} aria-current={gestao ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada} onClick={() => { setGestao(true); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false) }}>Gestão do caixa</button>
-        <button className={'nav-item ' + (historicoVendas ? 'nav-atual' : '')} aria-current={historicoVendas ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(true); setRelatorios(false); setErro('') }}>Histórico de vendas</button>
-        <button className={'nav-item ' + (relatorios ? 'nav-atual' : '')} aria-current={relatorios ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(true); setErro('') }}>Relatórios</button>
+        <button className={'nav-item ' + (!gestao && !produtosAdmin && !historicoVendas && !relatorios && !usuariosAdmin ? 'nav-atual' : '')} aria-current={!gestao && !produtosAdmin && !historicoVendas && !relatorios && !usuariosAdmin ? 'page' : undefined} disabled={bloqueado || !!pendenciaCaixa} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false); setUsuariosAdmin(false) }}>Frente de caixa</button>
+        <button className={'nav-item ' + (gestao ? 'nav-atual' : '')} aria-current={gestao ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada} onClick={() => { setGestao(true); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false); setUsuariosAdmin(false) }}>Gestão do caixa</button>
+        <button className={'nav-item ' + (historicoVendas ? 'nav-atual' : '')} aria-current={historicoVendas ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(true); setRelatorios(false); setUsuariosAdmin(false); setErro('') }}>Histórico de vendas</button>
+        <button className={'nav-item ' + (relatorios ? 'nav-atual' : '')} aria-current={relatorios ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(true); setUsuariosAdmin(false); setErro('') }}>Relatórios</button>
       </div>
       {usuario.perfil === 'ADMIN' && <div className="sidebar-grupo"><span className="sobrelinha">Administração</span>
         <button className={'nav-item ' + (produtosAdmin ? 'nav-atual' : '')} aria-current={produtosAdmin ? 'page' : undefined} disabled={bloqueado || !!tentativa || pagamentoAberto || !!vendaConfirmada || !!pendenciaCaixa} onClick={() => { setGestao(false); setProdutosAdmin(true); setHistoricoVendas(false); setRelatorios(false); setErro('') }}>Produtos</button>
+        <button className={'nav-item ' + (usuariosAdmin ? 'nav-atual' : '')} aria-current={usuariosAdmin ? 'page' : undefined} disabled={bloqueado} onClick={() => { setGestao(false); setProdutosAdmin(false); setHistoricoVendas(false); setRelatorios(false); setUsuariosAdmin(true); setErro('') }}>Usuários</button>
       </div>}
-      <div className="sidebar-rodape"><span className="ponto"></span><span>{servidorAmbiente}</span><small>Terminal web · 0.5.0</small></div>
+      <div className="sidebar-rodape"><span className="ponto"></span><span>{servidorAmbiente}</span><small>Terminal web · 0.6.0</small></div>
     </aside>
     <main className="conteudo">
-      <header className="topo"><div><p className="sobrelinha">Nexo / {produtosAdmin ? 'Administração' : historicoVendas || relatorios ? 'Consultas' : 'Operação'}</p><h1>{produtosAdmin ? 'Produtos' : historicoVendas ? 'Histórico de vendas' : relatorios ? 'Relatórios' : gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
+      <header className="topo"><div><p className="sobrelinha">Nexo / {produtosAdmin || usuariosAdmin ? 'Administração' : historicoVendas || relatorios ? 'Consultas' : 'Operação'}</p><h1>{usuariosAdmin ? 'Usuários' : produtosAdmin ? 'Produtos' : historicoVendas ? 'Histórico de vendas' : relatorios ? 'Relatórios' : gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
         <div className="usuario"><div className={'status-rede ' + (online ? 'status-online' : 'status-offline')} role="status"><span aria-hidden="true"/>{online ? 'Online' : 'Offline'}{vendasPendentes > 0 ? ` · ${vendasPendentes} pendente(s)` : ''}<button type="button" className="secundario" disabled={!navigator.onLine || sincronizando || !vendasPendentes} onClick={sincronizarAgora}>{sincronizando ? 'Sincronizando…' : 'Sincronizar agora'}</button></div><span className="avatar" aria-hidden="true">{usuario.nome?.trim().charAt(0).toUpperCase() || 'N'}</span><div><strong>{usuario.nome}</strong><small>{usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador'}</small></div>
           <button className="secundario" onClick={sairTerminal} disabled={bloqueado}>Sair</button>
         </div>
@@ -374,7 +377,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       {mensagemOffline && <p className="aviso-offline" role="status">{mensagemOffline}</p>}
       {erroSessao && <p role="alert" className="erro">{erroSessao}</p>}
       {erro && <p role="alert" className="erro terminal-erro">{erro}</p>}
-      {!produtosAdmin && !historicoVendas && !relatorios && <section className="painel turno">
+      {!produtosAdmin && !usuariosAdmin && !historicoVendas && !relatorios && <section className="painel turno">
         <div className="turno-info">
           <div className={'indicador-caixa ' + (aberto ? 'aberto' : 'fechado')} aria-hidden="true"/>
           <div>
@@ -409,7 +412,8 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
       </section>}
       {operacaoIndisponivel && <p className="aviso" role="status">O estado do caixa precisa ser confirmado. Clique em Atualizar antes de continuar.</p>}
       {carrinhoDesatualizado && <p className="aviso" role="alert">Este carrinho pertence ao turno #{carrinho.caixaId}, que não está mais aberto. Descarte o rascunho para iniciar outro.</p>}
-      {produtosAdmin ? <PainelProdutosMemo ocupado={bloqueado} sessaoEncerrada={sessaoEncerrada}/>
+      {usuariosAdmin ? <PainelUsuarios usuario={usuario} sessaoEncerrada={sessaoEncerrada}/>
+        : produtosAdmin ? <PainelProdutosMemo ocupado={bloqueado} sessaoEncerrada={sessaoEncerrada}/>
         : historicoVendas ? <PainelHistoricoMemo usuario={usuario} sessaoEncerrada={sessaoEncerrada}/>
         : relatorios ? <PainelRelatoriosMemo sessaoEncerrada={sessaoEncerrada}/>
         : gestao && (!caixa || !carrinho) ? <p role="status">Consultando o turno…</p>

@@ -7,6 +7,7 @@ import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
@@ -15,6 +16,9 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
+import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
+import javax.sql.DataSource;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -30,6 +34,15 @@ public class WebSecurityConfig {
     @Bean
     ServletListenerRegistrationBean<HttpSessionMutexListener> mutexSessao() {
         return new ServletListenerRegistrationBean<>(new HttpSessionMutexListener());
+    }
+
+    @Bean
+    PersistentTokenRepository persistentTokenRepository(ObjectProvider<DataSource> dataSources) {
+        DataSource dataSource = dataSources.getIfAvailable();
+        if (dataSource == null) return new org.springframework.security.web.authentication.rememberme.InMemoryTokenRepositoryImpl();
+        JdbcTokenRepositoryImpl repository = new JdbcTokenRepositoryImpl();
+        repository.setDataSource(dataSource);
+        return repository;
     }
 
     @Bean
@@ -50,7 +63,7 @@ public class WebSecurityConfig {
 
     @Bean
     SecurityFilterChain nexoWebSecurity(HttpSecurity http, WebUsuarioDetailsService usuarios,
-                                        PasswordEncoder encoder) throws Exception {
+                                        PasswordEncoder encoder, PersistentTokenRepository tokenRepository) throws Exception {
         // Provedor de autenticação baseado no banco de dados (via WebUsuarioDetailsService + BCrypt/PasswordEncoder)
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(usuarios);
         provider.setPasswordEncoder(encoder);
@@ -68,7 +81,7 @@ public class WebSecurityConfig {
                         // Recursos públicos da SPA e endpoint inicial para obter o token CSRF
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/api/v1/csrf").permitAll()
                         // Endpoint de login via formulário (JSON/form-urlencoded)
-                        .requestMatchers(HttpMethod.POST, "/api/v1/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/login", "/api/v1/usuarios/solicitacoes").permitAll()
                         // Leitura operacional permitida para ADMIN e OPERADOR
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/me",
@@ -88,6 +101,11 @@ public class WebSecurityConfig {
                                 "/api/v1/carrinho/itens",
                                 "/api/v1/vendas/finalizacao").hasAnyRole("ADMIN", "OPERADOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/vendas/*/cancelamento").hasRole("ADMIN")
+                        // Gestão de usuários restrita a ADMIN
+                        .requestMatchers(HttpMethod.GET, "/api/v1/usuarios").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*/status").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/usuarios/*/redefinir-senha").hasRole("ADMIN")
                         // Gestão administrativa de produtos restrita a ADMIN
                         .requestMatchers(HttpMethod.POST, "/api/v1/produtos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/produtos/*").hasRole("ADMIN")
@@ -109,11 +127,19 @@ public class WebSecurityConfig {
                             ApiErrorResponse.write(res,
                                     HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "Credenciais inválidas.");
                         }))
+                .rememberMe(remember -> remember
+                        .key("nexo-web-remember-me-v1")
+                        .tokenRepository(tokenRepository)
+                        .userDetailsService(usuarios)
+                        .tokenValiditySeconds(7 * 24 * 60 * 60)
+                        .rememberMeParameter("remember-me")
+                        .useSecureCookie(true)
+                        .rememberMeCookieName("nexo-remember-me"))
                 // Logout encerrando a sessão HTTP e removendo o cookie JSESSIONID
                 .logout(logout -> logout
                         .logoutUrl("/api/v1/logout")
                         .invalidateHttpSession(true)
-                        .deleteCookies("JSESSIONID")
+                        .deleteCookies("JSESSIONID", "nexo-remember-me")
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                 // Evita salvar requisições de API na sessão para redirecionamento pós-login
                 .requestCache(cache -> cache.disable())
