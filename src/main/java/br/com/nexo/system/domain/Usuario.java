@@ -33,6 +33,15 @@ public class Usuario {
     @Column(name = "redefinicao_pendente", nullable = false)
     private boolean redefinicaoPendente;
 
+    @Column(name = "cargo_funcao", length = 120)
+    private String cargoFuncao;
+    @Column(name = "contato", length = 160)
+    private String contato;
+    @Column(name = "observacao_solicitacao", length = 500)
+    private String observacaoSolicitacao;
+    @Column(name = "solicitacao_pendente", nullable = false)
+    private boolean solicitacaoPendente;
+
     public boolean isRedefinicaoPendente() { return redefinicaoPendente; }
     public void exigirRedefinicao() {
         senha = "{RESET_REQUIRED}";
@@ -63,4 +72,12 @@ public class Usuario {
     public void setPerfil(String perfil) { this.perfil = perfil; }
     public Boolean getAtivo() { return ativo; }
     public void setAtivo(Boolean ativo) { this.ativo = ativo; }
+    public String getCargoFuncao() { return cargoFuncao; }
+    public void setCargoFuncao(String cargoFuncao) { this.cargoFuncao = cargoFuncao; }
+    public String getContato() { return contato; }
+    public void setContato(String contato) { this.contato = contato; }
+    public String getObservacaoSolicitacao() { return observacaoSolicitacao; }
+    public void setObservacaoSolicitacao(String observacaoSolicitacao) { this.observacaoSolicitacao = observacaoSolicitacao; }
+    public boolean isSolicitacaoPendente() { return solicitacaoPendente; }
+    public void setSolicitacaoPendente(boolean solicitacaoPendente) { this.solicitacaoPendente = solicitacaoPendente; }
 }

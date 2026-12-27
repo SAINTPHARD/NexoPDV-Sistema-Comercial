@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 import br.com.nexo.system.domain.Usuario;
@@ -19,4 +21,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByLoginIgnoreCase(String login);
     boolean existsByPerfilIgnoreCase(String perfil);
     long countByPerfilIgnoreCaseAndAtivoTrue(String perfil);
+    long countBySolicitacaoPendenteTrue();
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM public.vendas WHERE operador_id = :id) OR EXISTS (SELECT 1 FROM public.movimentacoes_caixa WHERE operador_id = :id)", nativeQuery = true)
+    boolean possuiMovimentacoes(@Param("id") Long id);
 }

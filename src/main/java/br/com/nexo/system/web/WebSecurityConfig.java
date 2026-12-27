@@ -105,6 +105,8 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/usuarios").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*/status").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*/aprovacao").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/usuarios/*/redefinir-senha").hasRole("ADMIN")
                         // Gestão administrativa de produtos restrita a ADMIN
                         .requestMatchers(HttpMethod.POST, "/api/v1/produtos").hasRole("ADMIN")

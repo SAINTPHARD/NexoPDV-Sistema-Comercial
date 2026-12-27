@@ -2,6 +2,7 @@ package br.com.nexo.system;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -80,7 +81,9 @@ class FlywayCleanMigrationIntegrationTest {
         String ultimaMigration = jdbcTemplate.queryForObject(
                 "SELECT version FROM public.flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertEquals("13", ultimaMigration);
+        assertEquals("14", ultimaMigration);
+        assertFalse(jdbcTemplate.queryForObject("SELECT solicitacao_pendente FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
+        assertNull(jdbcTemplate.queryForObject("SELECT cargo_funcao FROM public.usuarios WHERE LOWER(login) = 'admin'", String.class));
         assertTrue(jdbcTemplate.queryForObject("SELECT redefinicao_pendente FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
         assertFalse(jdbcTemplate.queryForObject("SELECT ativo FROM public.usuarios WHERE LOWER(login) = 'admin'", Boolean.class));
     }

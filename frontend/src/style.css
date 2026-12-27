@@ -234,3 +234,4 @@
   .terminal .total-carrinho{padding:16px}
   .terminal .receber-pagamento{padding:10px 14px}
 }
+.form-usuario textarea{width:100%;resize:vertical;border:1px solid #aebec5;border-radius:9px;padding:12px;color:#17333e;font:inherit}.filtros-usuarios{display:flex;align-items:center;gap:12px;margin:0 0 16px}.filtros-usuarios>span{color:var(--muted);font-size:13px}.contador-pendentes{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:5px;padding:0 6px;border-radius:999px;background:#dcefeb;color:#075f5b;font-size:12px}.observacao-usuario{display:block;margin-top:5px;color:var(--muted);max-width:260px;white-space:pre-wrap}

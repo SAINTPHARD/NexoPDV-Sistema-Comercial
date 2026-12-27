@@ -11,7 +11,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 @EnabledIfEnvironmentVariable(named = "NEXO_RUN_UPGRADE_TEST", matches = "true")
 class FlywayUpgradeIntegrationTest {
     @Test
-    void atualizaV6ParaV10PreservandoVendasEUsuarioComSenhaForte() throws Exception {
+    void atualizaV6ParaV14PreservandoVendasEUsuarioComSenhaForte() throws Exception {
         String url = "jdbc:postgresql://localhost:5432/nexo_db_upgrade_test";
         String user = System.getenv().getOrDefault("DB_USERNAME_TEST", "postgres");
         String password = System.getenv().getOrDefault("DB_PASSWORD_TEST", "");
@@ -82,6 +82,14 @@ class FlywayUpgradeIntegrationTest {
                 assertEquals("{RESET_REQUIRED}", rs.getString(1));
                 assertFalse(rs.getBoolean(2));
                 assertTrue(rs.getBoolean(3));
+            }
+            try (var st = conn.createStatement();
+                    var rs = st.executeQuery("SELECT cargo_funcao, contato, observacao_solicitacao, solicitacao_pendente FROM public.usuarios WHERE login='admin'")) {
+                assertTrue(rs.next());
+                assertNull(rs.getString(1));
+                assertNull(rs.getString(2));
+                assertNull(rs.getString(3));
+                assertFalse(rs.getBoolean(4), "Contas existentes não viram solicitações pendentes.");
             }
         }
     }

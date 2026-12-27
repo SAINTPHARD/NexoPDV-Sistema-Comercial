@@ -55,17 +55,24 @@ function App() {
 
 function ModalLogin({ tipo, fechar, mostrarErro }) {
   const [resultado, setResultado] = useState('')
+  const [erro, setErro] = useState('')
   const [busy, setBusy] = useState(false)
+  const [mostrarSenha, setMostrarSenha] = useState(false)
+  const [mostrarConfirmacao, setMostrarConfirmacao] = useState(false)
   async function enviar(event) {
     event.preventDefault(); setBusy(true); setResultado('')
     const dados = new FormData(event.currentTarget)
+    if (String(dados.get('senha')) !== String(dados.get('confirmarSenha'))) {
+      setErro('As senhas não conferem. Digite a mesma senha nos dois campos.'); setBusy(false); return
+    }
+    setErro('')
     try {
-      const resposta = await api.solicitarConta({ nome: String(dados.get('nome')).trim(), login: String(dados.get('login')).trim(), senha: String(dados.get('senha')) })
-      setResultado(resposta.mensagem)
-    } catch (e) { setResultado(mensagemErro(e, 'login')) }
+      const resposta = await api.solicitarConta({ nome: String(dados.get('nome')).trim(), login: String(dados.get('login')).trim(), senha: String(dados.get('senha')), cargoFuncao: String(dados.get('cargoFuncao')), contato: String(dados.get('contato')).trim(), observacaoSolicitacao: String(dados.get('observacaoSolicitacao')).trim() })
+      setResultado(resposta.primeiroAdmin ? resposta.mensagem : 'Sua solicitação foi encaminhada para aprovação do gerente.')
+    } catch (e) { setErro(mensagemErro(e, 'login')) }
     finally { setBusy(false) }
   }
-  return <div className="modal-fundo" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) fechar() }}><section className="modal-cartao" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-login"><button className="fechar-modal" type="button" aria-label="Fechar" onClick={fechar}>×</button>{tipo === 'senha' ? <><h2 id="titulo-modal-login">Recuperar acesso</h2><p>Peça a redefinição de senha ao gerente ou administrador do PDV. Por segurança, este sistema não envia links por e-mail; um ADMIN pode definir uma senha temporária na área Usuários.</p><button className="principal" onClick={fechar}>Entendi</button></> : <><h2 id="titulo-modal-login">Solicitar ou criar conta</h2><p>Se ainda não existe administrador, a primeira conta vira ADMIN. Depois disso, novas contas ficam pendentes até a ativação por um administrador.</p>{resultado ? <div role="status" className="sucesso">{resultado}</div> : <form className="form-usuario" onSubmit={enviar}><label>Nome<input name="nome" required maxLength={120}/></label><label>Login<input name="login" required minLength={3} maxLength={50} autoComplete="username"/></label><label>Senha (mínimo 12 caracteres)<input name="senha" type="password" required minLength={12} maxLength={72} autoComplete="new-password"/></label><button className="principal" disabled={busy}>{busy ? 'Enviando…' : 'Enviar solicitação'}</button></form>}</>}</section></div>
+  return <div className="modal-fundo" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) fechar() }}><section className="modal-cartao" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-login"><button className="fechar-modal" type="button" aria-label="Fechar" onClick={fechar}>×</button>{tipo === 'senha' ? <><h2 id="titulo-modal-login">Recuperar acesso</h2><p>Peça a redefinição de senha ao gerente ou administrador do PDV. Por segurança, este sistema não envia links por e-mail; um ADMIN pode definir uma senha temporária na área Usuários.</p><button className="principal" onClick={fechar}>Entendi</button></> : <><h2 id="titulo-modal-login">Solicitar ou criar conta</h2><p>Se ainda não existe administrador, a primeira conta vira ADMIN. As próximas solicitações aguardam aprovação do gerente.</p>{resultado ? <div role="status" className="sucesso">{resultado}</div> : <form className="form-usuario" onSubmit={enviar}><label>Nome completo<input name="nome" required maxLength={120}/></label><label>Login<input name="login" required minLength={3} maxLength={50} pattern="[A-Za-z0-9._-]+" title="Use letras, números, ponto, hífen ou sublinhado, sem espaços." autoComplete="username"/></label><label>Função/Cargo desejado<select name="cargoFuncao" required><option value="">Selecione</option><option>Operador de caixa</option><option>Estoquista</option><option>Supervisor</option><option>Gerente</option></select></label><label>E-mail ou telefone (opcional)<input name="contato" maxLength={160}/></label><label>Observação/Turno (opcional)<textarea name="observacaoSolicitacao" maxLength={500} rows={3}/></label><label>Senha (mínimo 12 caracteres)<span className="campo-senha"><input name="senha" type={mostrarSenha ? 'text' : 'password'} required minLength={12} maxLength={72} autoComplete="new-password"/><button type="button" className="mostrar-senha" aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setMostrarSenha(v => !v)}>{mostrarSenha ? '◉' : '◎'}</button></span></label><label>Confirmar senha<span className="campo-senha"><input name="confirmarSenha" type={mostrarConfirmacao ? 'text' : 'password'} required minLength={12} maxLength={72} autoComplete="new-password"/><button type="button" className="mostrar-senha" aria-label={mostrarConfirmacao ? 'Ocultar confirmação' : 'Mostrar confirmação'} onClick={() => setMostrarConfirmacao(v => !v)}>{mostrarConfirmacao ? '◉' : '◎'}</button></span></label>{erro && <p className="erro" role="alert">{erro}</p>}<button className="principal" disabled={busy}>{busy ? 'Enviando…' : 'Enviar solicitação'}</button></form>}</>}</section></div>
 }
 
 createRoot(document.getElementById('root')).render(<App/>)

@@ -92,5 +92,12 @@ export const api = {
     const query = parametros.toString()
     return request('/vendas' + (query ? '?' + query : ''))
   },
-  relatorioVendasCaixa: (inicio, fim) => request('/relatorios/vendas-caixa?' + new URLSearchParams({ inicio, fim }))
+  relatorioVendasCaixa: (inicio, fim) => request('/relatorios/vendas-caixa?' + new URLSearchParams({ inicio, fim })),
+  solicitarConta: dados => alterar('POST', '/usuarios/solicitacoes', dados, true),
+  usuarios: () => request('/usuarios'),
+  criarUsuario: dados => alterar('POST', '/usuarios', dados, true),
+  atualizarStatusUsuario: (id, ativo) => alterar('PATCH', '/usuarios/' + encodeURIComponent(id) + '/status', { ativo }, true),
+  aprovarSolicitacaoUsuario: (id, perfil) => alterar('PATCH', '/usuarios/' + encodeURIComponent(id) + '/aprovacao', { perfil }, true),
+  recusarSolicitacaoUsuario: id => alterar('DELETE', '/usuarios/' + encodeURIComponent(id)),
+  redefinirSenhaUsuario: (id, senhaTemporaria) => alterar('POST', '/usuarios/' + encodeURIComponent(id) + '/redefinir-senha', { senhaTemporaria }, true)
 }
