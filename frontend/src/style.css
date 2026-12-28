@@ -208,6 +208,14 @@
 }
 
 .usuario{flex-wrap:wrap;justify-content:flex-end}
+.usuario-identidade{min-width:0;max-width:min(220px,28vw)}
+.usuario-identidade strong{display:block;overflow-wrap:anywhere}
+.turno-info p{font-size:13px;line-height:1.35}
+.turno-operador{color:#24434c;font-weight:750;overflow-wrap:anywhere}
+.terminal .usuario{min-width:0;max-width:100%}
+.terminal .usuario-identidade{flex:0 1 auto}
+.terminal .usuario-identidade small{overflow-wrap:anywhere}
+.terminal .avatar{flex:none}
 .status-rede{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}
 .status-rede>span{width:8px;height:8px;border-radius:50%;background:#23806f}
 .status-rede.status-offline>span{background:#b84b3b}
@@ -228,6 +236,7 @@
   .terminal .conteudo{padding-top:18px;padding-bottom:18px}
   .terminal .topo{margin-bottom:16px}
   .terminal .turno{gap:16px;padding:14px 18px;margin-bottom:10px}
+  .terminal .turno-info p{line-height:1.25}
   .terminal .caixa-leitura{gap:10px;padding:14px 18px;margin-bottom:12px}
   .terminal .carrinho-pdv .painel-titulo{padding:16px 20px 10px}
   .terminal .carrinho-pdv .tabela-carrinho th,.terminal .carrinho-pdv .tabela-carrinho td{padding:9px 10px}

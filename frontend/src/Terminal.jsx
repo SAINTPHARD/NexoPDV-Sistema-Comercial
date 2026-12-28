@@ -57,6 +57,12 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
   const catalogo = useRef(null)
 
   const aberto = caixa?.status === 'ABERTO'
+  const nomeUsuario = usuario.nome?.trim() || usuario.login?.trim() || 'Usuário'
+  const nomeOperadorCaixa = [
+    caixa?.operadorAberturaNome,
+    caixa?.nomeOperadorAbertura,
+    caixa?.operadorNome
+  ].find(nome => typeof nome === 'string' && nome.trim())?.trim() || nomeUsuario
   const carrinhoDesatualizado = Boolean(carrinho?.itens.length && !carrinho?.turnoValido)
   const turnoOperavel = Boolean(aberto && !operacaoIndisponivel && carrinho?.turnoValido && caixa.id === carrinho.caixaAtualId)
   const podeAdicionar = turnoOperavel && vendasPendentes === 0 && !tentativa && !vendaConfirmada && !pagamentoAberto && !gestao && !produtosAdmin && !historicoVendas && !relatorios && !pendenciaCaixa
@@ -378,7 +384,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
     </aside>
     <main className="conteudo">
       <header className="topo"><div><p className="sobrelinha">Nexo / {produtosAdmin || usuariosAdmin ? 'Administração' : historicoVendas || relatorios ? 'Consultas' : 'Operação'}</p><h1>{usuariosAdmin ? 'Usuários' : produtosAdmin ? 'Produtos' : historicoVendas ? 'Histórico de vendas' : relatorios ? 'Relatórios' : gestao ? "Gestão do turno" : "Frente de caixa"}</h1></div>
-        <div className="usuario"><div className={'status-rede ' + (online ? 'status-online' : 'status-offline')} role="status"><span aria-hidden="true"/>{online ? 'Online' : 'Offline'}{vendasPendentes > 0 ? ` · ${vendasPendentes} pendente(s)` : ''}<button type="button" className="secundario" disabled={!navigator.onLine || sincronizando || !vendasPendentes} onClick={sincronizarAgora}>{sincronizando ? 'Sincronizando…' : 'Sincronizar agora'}</button></div><span className="avatar" aria-hidden="true">{usuario.nome?.trim().charAt(0).toUpperCase() || 'N'}</span><div><strong>{usuario.nome}</strong><small>{usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador'}</small></div>
+        <div className="usuario"><div className={'status-rede ' + (online ? 'status-online' : 'status-offline')} role="status"><span aria-hidden="true"/>{online ? 'Online' : 'Offline'}{vendasPendentes > 0 ? ` · ${vendasPendentes} pendente(s)` : ''}<button type="button" className="secundario" disabled={!navigator.onLine || sincronizando || !vendasPendentes} onClick={sincronizarAgora}>{sincronizando ? 'Sincronizando…' : 'Sincronizar agora'}</button></div><span className="avatar" aria-hidden="true">{nomeUsuario.charAt(0).toUpperCase()}</span><div className="usuario-identidade"><strong>{nomeUsuario}</strong><small>{usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador'}</small></div>
           <button className="secundario" onClick={sairTerminal} disabled={bloqueado}>Sair</button>
         </div>
       </header>
@@ -390,7 +396,7 @@ export function Terminal({ usuario, sair, ocupado, erroSessao, sessaoEncerrada }
           <div className={'indicador-caixa ' + (aberto ? 'aberto' : 'fechado')} aria-hidden="true"/>
           <div>
             <h2>{caixa ? (aberto ? 'Caixa aberto' : 'Caixa fechado') : 'Consultando caixa…'}</h2>
-            <p>{aberto ? 'Turno #' + caixa.id + ' · Aberto em ' + formatData(caixa.dataAbertura) : 'Abra um turno para incluir itens no carrinho.'}</p>
+            <p>{aberto ? <>Turno #{caixa.id} · Aberto em {formatData(caixa.dataAbertura)} · <strong className="turno-operador">Operador: {nomeOperadorCaixa}</strong></> : 'Abra um turno para incluir itens no carrinho.'}</p>
           </div>
         </div>
         {aberto ? <div className="fundo-inicial"><small>Fundo inicial</small><strong>{moeda(caixa.valorInicial)}</strong></div>

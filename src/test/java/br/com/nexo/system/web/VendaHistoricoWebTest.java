@@ -9,11 +9,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.com.nexo.system.domain.ItemVenda;
+import br.com.nexo.system.domain.Caixa;
 import br.com.nexo.system.domain.Produto;
 import br.com.nexo.system.domain.Usuario;
 import br.com.nexo.system.domain.Venda;
 import br.com.nexo.system.repository.CaixaRepository;
 import br.com.nexo.system.repository.ProdutoRepository;
+import br.com.nexo.system.repository.UsuarioRepository;
 import br.com.nexo.system.repository.VendaRepository;
 import br.com.nexo.system.service.AuthService;
 import br.com.nexo.system.service.CaixaService;
@@ -23,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
@@ -73,7 +76,7 @@ class VendaHistoricoWebTest {
     void operadorConsultaApenasAsPropriasVendasEAdminPodeConsultarTodas() {
         var detalhes = mock(VendaService.class);
         var usuarios = mock(WebUsuarioDetailsService.class);
-        var controller = new WebOperacaoController(usuarios, mock(CaixaService.class),
+        var controller = new WebOperacaoController(usuarios, mock(UsuarioRepository.class), mock(CaixaService.class),
                 mock(CarrinhoWeb.class), detalhes);
         Usuario operador = usuario(7L, "OPERADOR");
         Usuario admin = usuario(1L, "ADMIN");
@@ -87,6 +90,30 @@ class VendaHistoricoWebTest {
 
         verify(detalhes).listarHistoricoWeb(null, null, null, 7L);
         verify(detalhes).listarHistoricoWeb(null, null, null, null);
+    }
+
+    @Test
+    void dtoDoCaixaIncluiNomeDeQuemAbriuOTurno() {
+        var detalhes = mock(WebUsuarioDetailsService.class);
+        var cadastro = mock(UsuarioRepository.class);
+        var caixas = mock(CaixaService.class);
+        var controller = new WebOperacaoController(detalhes, cadastro, caixas,
+                mock(CarrinhoWeb.class), mock(VendaService.class));
+        Usuario logado = usuario(9L, "OPERADOR");
+        when(detalhes.contaAtiva("logado")).thenReturn(logado);
+
+        Caixa caixa = new Caixa();
+        caixa.setId(12L);
+        caixa.setStatus("ABERTO");
+        caixa.setOperadorAberturaId(7L);
+        when(caixas.buscarCaixaAberto()).thenReturn(Optional.of(caixa));
+        Usuario operadorAbertura = usuario(7L, "OPERADOR");
+        operadorAbertura.setNome("Joana Silva");
+        when(cadastro.findById(7L)).thenReturn(Optional.of(operadorAbertura));
+
+        var dto = controller.caixa(() -> "logado");
+
+        assertEquals("Joana Silva", dto.operadorAberturaNome());
     }
 
     private static Usuario usuario(Long id, String perfil) {

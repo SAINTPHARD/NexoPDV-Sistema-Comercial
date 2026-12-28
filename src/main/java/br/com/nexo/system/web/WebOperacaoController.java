@@ -7,6 +7,7 @@ import br.com.nexo.system.dto.MovimentoCaixaDto;
 import br.com.nexo.system.dto.ResumoTurnoDto;
 import br.com.nexo.system.dto.VendaConfirmada;
 import br.com.nexo.system.dto.VendaHistoricoDto;
+import br.com.nexo.system.repository.UsuarioRepository;
 import br.com.nexo.system.service.CaixaService;
 import br.com.nexo.system.service.VendaService;
 import java.math.BigDecimal;
@@ -27,12 +28,15 @@ import org.springframework.web.server.ResponseStatusException;
 @Profile("web")
 public class WebOperacaoController {
     private final WebUsuarioDetailsService usuarios;
+    private final UsuarioRepository cadastroUsuarios;
     private final CaixaService caixas;
     private final CarrinhoWeb carrinho;
     private final VendaService vendas;
 
-    public WebOperacaoController(WebUsuarioDetailsService usuarios, CaixaService caixas, CarrinhoWeb carrinho, VendaService vendas) {
+    public WebOperacaoController(WebUsuarioDetailsService usuarios, UsuarioRepository cadastroUsuarios,
+            CaixaService caixas, CarrinhoWeb carrinho, VendaService vendas) {
         this.usuarios = usuarios;
+        this.cadastroUsuarios = cadastroUsuarios;
         this.caixas = caixas;
         this.carrinho = carrinho;
         this.vendas = vendas;
@@ -41,8 +45,8 @@ public class WebOperacaoController {
     @GetMapping("/caixa")
     public CaixaDto caixa(Principal principal) {
         usuario(principal);
-        return caixas.buscarCaixaAberto().map(CaixaDto::de)
-                .orElseGet(() -> new CaixaDto(null, "FECHADO", null, null, null));
+        return caixas.buscarCaixaAberto().map(this::dtoCaixa)
+                .orElseGet(() -> new CaixaDto(null, "FECHADO", null, null, null, null));
     }
 
     @PostMapping("/caixa/abertura")
@@ -53,7 +57,13 @@ public class WebOperacaoController {
         if (valor == null || !valor.strip().matches("[0-9]{1,10}([.,][0-9]{1,2})?")) {
             throw new IllegalArgumentException("Informe um fundo inicial não negativo, com até duas casas decimais.");
         }
-        return CaixaDto.de(caixas.abrirCaixaWeb(new BigDecimal(valor.strip().replace(',', '.')), operador.getId(), entrada.chave()));
+        return dtoCaixa(caixas.abrirCaixaWeb(new BigDecimal(valor.strip().replace(',', '.')), operador.getId(), entrada.chave()));
+    }
+
+    private CaixaDto dtoCaixa(Caixa caixa) {
+        String nomeOperador = caixa.getOperadorAberturaId() == null ? null
+                : cadastroUsuarios.findById(caixa.getOperadorAberturaId()).map(Usuario::getNome).orElse(null);
+        return CaixaDto.de(caixa, nomeOperador);
     }
 
     @GetMapping("/caixa/resumo")
@@ -159,9 +169,10 @@ public class WebOperacaoController {
                               String valorPago, Boolean recebimentoConfirmado) {}
     public record CancelamentoVendaDto(String motivo) {}
     public record CaixaDto(Long id, String status, BigDecimal valorInicial, LocalDateTime dataAbertura,
-                           Long operadorAberturaId) {
-        static CaixaDto de(Caixa c) {
-            return new CaixaDto(c.getId(), c.getStatus(), c.getValorInicial(), c.getDataAbertura(), c.getOperadorAberturaId());
+                           Long operadorAberturaId, String operadorAberturaNome) {
+        static CaixaDto de(Caixa c, String operadorAberturaNome) {
+            return new CaixaDto(c.getId(), c.getStatus(), c.getValorInicial(), c.getDataAbertura(),
+                    c.getOperadorAberturaId(), operadorAberturaNome);
         }
     }
 }
